@@ -3,20 +3,18 @@ resource "aws_lambda_function" "lambda_build" {
   role          = var.lambda_role_arn
   package_type  = "Image"
   image_uri     = "${var.ecr_url}@${data.aws_ecr_image.image.image_digest}"
-  # image_uri     = "${var.ecr_url}:${var.function_name}"
 
-  image_config {
-    command = ["lambda_function.lambda_handler"]
-  }
   timeout     = 900  # 15 mins
   memory_size = 3008 # Mb
   depends_on = [data.aws_ecr_image.image]
+  image_config {
+    command = ["lambda_function.lambda_handler"]
+  }
 }
 
 data "aws_ecr_image" "image" {
   repository_name = "images" 
   image_tag = var.function_name
-  # most_recent       = true      
   depends_on  = [module.docker_push_build]
 }
 

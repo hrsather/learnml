@@ -3,8 +3,20 @@ provider "aws" {
   profile = var.profile
 }
 
+terraform {
+  backend "s3" {
+    bucket         = "learnml-terraform"
+    key            = "statefile.tfstate"
+    encrypt        = true             # Enable server-side encryption for the state file
+    dynamodb_table = "terraform-lock" # The DynamoDB table for state locking
+  }
+}
+
 resource "aws_ecr_repository" "images" {
   name = "images"
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 module "roles" {
@@ -27,7 +39,7 @@ module "inference" {
   lambda_role_arn = module.roles.lambda_role_arn
 }
 
-module "step_functions" {
+module "linear_regression_step_function" {
   source                 = "./step_functions"
   step_function_role_arn = module.roles.step_function_role_arn
   data_api_lambda_arn    = module.data_apis.data_api_lambda_arn
