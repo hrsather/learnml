@@ -47,4 +47,10 @@ module "linear_regression_step_function" {
 }
 
 
+module "logistic_regression_step_function" {
+  source                 = "./step_functions/logistic_regression/"
+  step_function_role_arn = module.roles.step_function_role_arn
+  data_api_lambda_arn    = module.data_apis.data_api_lambda_arn
+  inference_lambda_arn   = module.inference.logistic_regression_lambda_arn
+}
 
