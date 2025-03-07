@@ -1,5 +1,5 @@
 locals {
-  function_name = "linear_regression"
+  function_name = "random_forest"
 }
 
 module "lambda_build" {
