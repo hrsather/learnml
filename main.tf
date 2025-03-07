@@ -9,6 +9,7 @@ terraform {
     key            = "statefile.tfstate"
     encrypt        = true             # Enable server-side encryption for the state file
     dynamodb_table = "terraform-lock" # The DynamoDB table for state locking
+    region         = "us-east-1"
   }
 }
 
