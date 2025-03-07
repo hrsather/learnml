@@ -46,5 +46,11 @@ module "linear_regression_step_function" {
   inference_lambda_arn   = module.inference.linear_regression_lambda_arn
 }
 
+resource "aws_s3_bucket" "example" {
+  bucket = "my-tf-test-bucket-haydo-jake-69"
 
-
+  tags = {
+    Name        = "My bucket"
+    Environment = "Dev"
+  } 
+}
