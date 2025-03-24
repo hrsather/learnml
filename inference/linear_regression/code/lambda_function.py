@@ -21,7 +21,7 @@ def lambda_handler(event: Dict[Any, Any], context: Any) -> Dict[str, int]:
 
     criterion = nn.MSELoss()
 
-    optimizer = optim.SGD(model.parameters(), lr=0.01)
+    optimizer = optim.SGD(model.parameters(), lr=0.01, wd = .001)
 
     epochs = 1000
     x_train = tensor(event['x_train'], dtype=float32)
