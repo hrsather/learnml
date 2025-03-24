@@ -13,7 +13,8 @@ def lambda_handler(event: Dict[Any, Any], context: Any) -> Dict[str, int]:
     dataset = TensorDataset(x_data, y_data)
 
     # Set the size of the train set (80% train, 20% test)
-    train_size = int(0.8 * len(dataset))
+    # Changed training size to .2 to mimic overfitting
+    train_size = int(0.2 * len(dataset))
     test_size = len(dataset) - train_size
 
     # Split dataset into train and test sets
