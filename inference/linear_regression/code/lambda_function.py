@@ -20,7 +20,8 @@ def lambda_handler(event: Dict[Any, Any], context: Any) -> Dict[str, int]:
     model = LinearRegressionModel()
 
     criterion = nn.MSELoss()
-
+    
+    # Added Weight decay
     optimizer = optim.SGD(model.parameters(), lr=0.01, wd = .001)
 
     epochs = 1000
