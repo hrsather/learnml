@@ -22,6 +22,7 @@ def lambda_handler(event: Dict[Any, Any], context: Any) -> Dict[str, int]:
     criterion = nn.MSELoss()
     
     # Added Weight decay
+    foo_bar = 0
     optimizer = optim.SGD(model.parameters(), lr=0.01, wd = .001)
 
     epochs = 1000
