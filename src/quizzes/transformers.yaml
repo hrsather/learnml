@@ -3,10 +3,10 @@
   prompt: An attention heatmap shows a head putting 90% of its weight on the word "not". What can you conclude?
   options:
     - {text: "The model understood the negation", why: "The weight shows where the head looked. What it copied from there, and whether later layers used it, is unknown."}
-    - {text: "The head read from that position, and little else", correct: true, why: "Attention weights only describe where a head looks. What it writes is set by separate matrices."}
+    - {text: "Where the head looked, but not what it took", correct: true, why: "Weights say how much each position counts. What arrives also depends on the value vector there, which can be tiny. And by a middle layer, that position holds information from other words too."}
     - {text: "Removing the word would change the output", why: "It might not. The head could be writing something that nothing downstream reads."}
     - {text: "The head specializes in negation", why: "One example can't show that, and the weight doesn't reveal what the head does with it."}
-  source: circuits
+  source: value-norms
 - id: tf-w2
   part: warmup
   prompt: In a Llama-style 8B model, where are most of the parameters?
@@ -31,7 +31,7 @@
   options:
     - {text: "The positions no longer start from zero", why: "RoPE depends on relative distance, so a shifted start is not what breaks it."}
     - {text: "Idle heads were parking their weight there", correct: true, why: "Softmax weights must add up to 1, so unused weight goes to the first tokens. Remove them and every head's distribution shifts."}
-    - {text: "The system prompt was lost", why: "That can hurt too, but the paper found the same collapse whatever the first tokens said."}
+    - {text: "The system prompt was lost", why: "That can hurt too, but it isn't the cause. The paper swapped the first four tokens for line breaks and kept them in the cache, and quality came back."}
     - {text: "The cache became fragmented", why: "Fragmentation wastes memory. It doesn't change the output."}
   source: attention-sinks
 - id: tf-d1
@@ -39,7 +39,7 @@
   prompt: A classifier prompt asks whether service A depends on service F, given 40 "X calls Y" facts, and allows only "yes" or "no". Accuracy falls as the chains get longer. What's the best explanation?
   options:
     - {text: "The facts don't fit in the context window", why: "Forty short facts is a tiny prompt."}
-    - {text: "Following a chain takes steps that one pass can't provide", correct: true, why: "This is graph reachability, which a fixed-depth pass can't solve at scale. Allow reasoning tokens, or traverse the graph in code."}
+    - {text: "One pass has too few steps for long chains", correct: true, why: "This is reachability in a directed graph. The theorem covers inputs that keep growing, so it doesn't prove failure at 40 facts, but it fits errors that rise with chain length. Allow reasoning tokens, or traverse the graph in code."}
     - {text: "The temperature is too high", why: "Randomness would add errors at every length, not mostly on long chains."}
     - {text: "The model hasn't seen these service names", why: "The names are all in the prompt. The difficulty tracks the number of hops."}
   source: cot-power

@@ -1,0 +1,22 @@
+---
+import Figure from './Figure.astro';
+const parts = [['Attention', 'reads earlier tokens', 48], ['Feed-forward', 'one token at a time', 148]] as const;
+---
+<Figure id="block" height={262}
+  alt="A vertical main line carries one vector per token through the block. A copy branches off through normalization and attention, and the result is added back. A second copy goes through normalization and the feed-forward network, and is added back."
+  caption="One block. Each step works on a copy of the vector and adds its result back, so the main line is never overwritten. Llama 3 8B stacks 32 of these.">
+  <text class="sub" x="62" y="16">one vector per token</text>
+  <path class="line key" d="M46 6 V246" marker-end="url(#arrow-key-block)" />
+  {parts.map(([name, note, y]) => (
+    <>
+      <path class="line" d={`M46 ${y} H84`} marker-end="url(#arrow-block)" />
+      <rect class="box" x="86" y={y - 17} width="62" height="34" rx="5" /><text class="mid" x="117" y={y + 5}>Norm</text>
+      <path class="line" d={`M148 ${y} H176`} marker-end="url(#arrow-block)" />
+      <rect class="box" x="178" y={y - 17} width="150" height="34" rx="5" /><text class="mid strong" x="253" y={y + 5}>{name}</text>
+      <text class="sub end" x="306" y={y + 35}>{note}</text>
+      <path class="line" d={`M316 ${y + 17} V${y + 52} H58`} marker-end="url(#arrow-block)" />
+      <circle class="box key" cx="46" cy={y + 52} r="10" /><text class="mid" x="46" y={y + 56.5}>+</text>
+    </>
+  ))}
+  <text class="sub" x="62" y="248">to the next block</text>
+</Figure>

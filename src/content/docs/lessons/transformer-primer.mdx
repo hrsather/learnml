@@ -1,0 +1,159 @@
+---
+title: Transformer primer
+description: From text to next token, built up from the pieces, with a worked attention example.
+sidebar: { order: 0 }
+minutes: 18
+objectives: []
+sources: [attention, llama3, nv-inference]
+summary:
+  - Builds a transformer from scratch, assuming only linear algebra and how neural networks are trained. Every later lesson relies on the terms defined here.
+  - Text becomes tokens, tokens become vectors, and the model outputs a probability for every possible next token.
+  - Attention is a soft lookup. Each token compares its query with other tokens' keys and takes a weighted average of their values.
+  - A block is attention plus a small neural network, each adding its result to a running vector. A model is a stack of identical blocks.
+  - Chat, tool calls and reasoning are all this same next-token loop over differently formatted text.
+---
+import Quiz from '../../../components/Quiz.astro';
+import Sources from '../../../components/Sources.astro';
+import GenerationLoop from '../../../diagrams/GenerationLoop.astro';
+import AttentionWeights from '../../../diagrams/AttentionWeights.astro';
+import TransformerBlock from '../../../diagrams/TransformerBlock.astro';
+import ModelShapes from '../../../diagrams/ModelShapes.astro';
+
+<Quiz lesson="transformer-primer" part="warmup" />
+
+## Text in
+
+A model works on numbers, so text is first cut into **tokens**: whole words, pieces of words, or punctuation. The list of all possible tokens is the **vocabulary**, and it's fixed before training. Llama 3 has about 128,000 of them. Common words get one token, while rare ones are split into several, so any text can be written with a finite list.
+
+Each token has an ID, and the ID picks a row from a learned table, the **embedding matrix**. That row is the token's starting vector. Its length is the model's **width**, *d*, which is 4,096 in Llama 3 8B. A text of *n* tokens is now an *n × d* matrix, with one row per position.
+
+The rows say *which* tokens are present but not *where*. Nothing in attention or the feed-forward network depends on a row's number, so position has to be put in separately, either as an extra vector or inside attention. The next lesson covers how modern models do it.
+
+## Next token out
+
+The rest of the network updates those *n* vectors without changing their shape. At the end, one more matrix turns each vector into 128,000 scores, one per vocabulary entry. These raw scores are called **logits**. Softmax turns them into probabilities.
+
+The probabilities at position *i* are the model's prediction for token *i + 1*. That's true at every position, so training gets about *n* predictions out of one text of *n* tokens. The loss is the ordinary cross-entropy between each prediction and the token that really came next.
+
+To write text, you only need the prediction at the last position. Pick a token, append it to the input, and run the model again:
+
+<GenerationLoop />
+
+One run through the network is a **forward pass**. Choosing the token is called **sampling** when it's drawn at random according to the probabilities, and **greedy decoding** when you always take the most likely one. The loop as a whole is called **autoregressive** generation: each output becomes part of the next input. It ends when the model picks a special end token, or when it reaches a limit you set.
+
+Two terms you'll see everywhere: the text the model is given is its **context**, and the most tokens it can handle at once is its **context window**.
+
+<Quiz lesson="transformer-primer" part="output" />
+
+## Attention
+
+Take "The server crashed because it". To predict what comes next, the model needs to know what "it" refers to. The vector for "it" has to pull in information from the vector for "server". Moving information between positions is the job of **attention**.
+
+Think of a dictionary lookup. You have a query, you find the matching key, and you get its value. Attention is a *soft* version: it compares the query with every key, and returns an average of all the values, weighted by how well each key matched.
+
+Each token's vector is multiplied by three learned matrices, W<sub>Q</sub>, W<sub>K</sub> and W<sub>V</sub>, to get its three roles:
+
+- **Query (q):** what this token is looking for
+- **Key (k):** how this token can be found
+- **Value (v):** what this token hands over when it's found
+
+Separate matrices matter. What makes a word *findable* isn't the same as what's *useful* about it.
+
+### A worked example
+
+Use four tokens and vectors of length 2, with numbers chosen by hand. We're updating "it", whose query is (2, 0).
+
+| Token | Key | q · k | ÷ √2 | Weight | Value |
+|---|---|---|---|---|---|
+| server | (2, 0) | 4 | 2.83 | 0.73 | (4, 0) |
+| crashed | (0, 2) | 0 | 0 | 0.04 | (0, 4) |
+| because | (0, 0) | 0 | 0 | 0.04 | (0, 0) |
+| it | (1, 0) | 2 | 1.41 | 0.18 | (1, 1) |
+
+1. **Score** each key against the query with a dot product. Vectors that point the same way score high.
+2. **Scale** by √*d*ₖ, where *d*ₖ is the key length, here 2. A dot product adds up *d*ₖ terms, so with random vectors its typical size grows like √*d*ₖ. Without the scaling, a large *d*ₖ would give huge scores. Softmax would put nearly all its weight on one token, and almost no gradient would flow back through the scores.
+3. **Softmax** turns the scores into weights that add up to 1. (These show 0.99 only because of rounding.)
+4. **Average** the values with those weights: 0.73 × (4, 0) + 0.04 × (0, 4) + 0.04 × (0, 0) + 0.18 × (1, 1) = (3.10, 0.34).
+
+That's close to server's value of (4, 0), so the new information for "it" is mostly whatever "server" hands over. In matrix form, for all tokens at once:
+
+```text
+Attention(Q, K, V) = softmax(QKᵀ / √dₖ) V
+```
+
+QKᵀ is an *n × n* grid with one score for every pair of tokens. That grid is why the cost grows with the square of the length.
+
+### The causal mask
+
+During training, all positions are predicted at once. If "crashed" could read from "because", predicting the next word would be trivial, since it could just look. So every score for a *later* token is set to −∞ before the softmax, which makes its weight exactly 0. This is the **causal mask**.
+
+<AttentionWeights />
+
+A useful consequence: adding tokens at the end never changes the results for earlier ones. So a server can keep every earlier token's keys and values, which is called the **KV cache**, and compute only the new token's. "The cost of context" builds on this.
+
+### Several heads
+
+One set of weights can only look in one pattern at a time. So the model runs several attention operations side by side, and each operation is called a **head**. In the original design, every head has its own smaller Q, K and V matrices. Llama 3 8B has 32 query heads per layer, each working in 4,096 / 32 = 128 dimensions. To save memory, it shares each set of keys and values among four query heads, for reasons "The cost of context" gets into.
+
+Their outputs are joined end to end into a vector of length *d*, and a final matrix, W<sub>O</sub>, mixes them. Heads learn their own specialties. Nobody assigns them.
+
+<Quiz lesson="transformer-primer" part="attention" />
+
+## The block
+
+Attention moves information around, but does little with it. The second half of a block is a **feed-forward network** (FFN): a small neural network with one hidden layer, usually several times wider than *d*. It's applied to each position separately, with the same weights everywhere. So attention moves information *between* positions, and the FFN processes it *within* one.
+
+Both halves are wired the same way:
+
+<TransformerBlock />
+
+- **Residual connection:** the step's output is *added* to its input rather than replacing it. A block only has to learn a correction, and gradients can flow straight down the main line through dozens of layers.
+- **Normalization** rescales each vector before the step reads it, so values stay in a range that trains well. Modern models do this before each step, as drawn here. The 2017 design did it after.
+
+Stack identical blocks, each with its own weights, and you have the model:
+
+| Llama 3 8B | |
+|---|---|
+| Vocabulary | about 128,000 tokens |
+| Width *d* | 4,096 |
+| Blocks (layers) | 32 |
+| Query heads per layer | 32, sharing 8 sets of keys and values |
+| FFN hidden width | 14,336 |
+| Parameters | about 8 billion |
+
+<ModelShapes />
+
+This design is called **decoder-only**, because it keeps just the text-generating half of the original 2017 transformer. That one also had an *encoder*, which read its whole input without a causal mask. Encoder-style models are still common for turning text into a single vector for search.
+
+<Quiz lesson="transformer-primer" part="block" />
+
+## From next-token predictor to assistant
+
+Training on a huge amount of text gives a **base model**. It continues text, and that's all. Ask it a question and it might write three more questions, because that's what often follows one in real documents.
+
+**Post-training** turns it into an assistant, by training further on example conversations and on feedback about which answers are better. The architecture doesn't change, only the weights.
+
+What looks like a conversation is still a single run of tokens. Special tokens mark who is speaking:
+
+```text
+<system> You are a support agent. <end>
+<user> Where is my order? <end>
+<assistant>
+```
+
+The model continues from there, one token at a time, until it writes `<end>`. The real markers differ between models. The same trick covers everything an agent does:
+
+- **The system prompt** is the first block of text, with your standing instructions. Descriptions of the tools the model may use go in the same way.
+- **A tool call** is text in an agreed format. Your code spots it, runs the tool, and appends the result as more tokens. An **agent** is a model doing this in a loop until the task is done.
+- **Reasoning** is tokens the model writes before its answer, which then become part of its context. Reasoning written out like this is called **chain of thought**.
+- **Few-shot prompting** puts worked examples in the context. The model picks up the pattern without any change to its weights, which is called **in-context learning**.
+
+This gives you the most useful fact about LLMs in practice. When a model is running, which is called **inference**, its weights are frozen. It knows only what training left in the weights and what's in the context right now. Everything you build around an agent, including memory, retrieval and tools, is a way to put the right tokens in that context.
+
+## Final quiz
+
+<Quiz lesson="transformer-primer" part="final" />
+
+## Sources
+
+<Sources ids={frontmatter.sources} />

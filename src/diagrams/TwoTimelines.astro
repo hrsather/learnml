@@ -1,0 +1,20 @@
+---
+import Figure from './Figure.astro';
+const x = (m: number) => 14 + (m - 1) * 45; // month number to x, January to August
+const months = [['Jan', 1], ['Mar', 3], ['Jun', 6]] as const;
+---
+<Figure id="timelines" height={208}
+  alt="Two timelines from January to August. In the world, the customer lives in Oslo until March and then Bergen. The agent believes Oslo until June, when it is told, and then Bergen. In April the two disagree, and the agent ships to Oslo."
+  caption="From March to June, the agent is wrong but acting on the best information it had. You can only show that if you store both timelines.">
+  <rect class="c1" x={x(3)} y="28" width={x(6) - x(3)} height="124" opacity="0.18" />
+  <text class="sub mid" x={(x(3) + x(6)) / 2} y="18">out of date</text>
+  <text class="strong" x="14" y="46">True in the world</text><text class="sub end" x="329" y="46">valid time</text>
+  <rect class="box" x={x(1)} y="54" width={x(3) - x(1) - 1} height="28" rx="3" /><text class="mid" x={(x(1) + x(3)) / 2} y="73">Oslo</text>
+  <rect class="box key" x={x(3) + 1} y="54" width={x(8) - x(3) - 1} height="28" rx="3" /><text class="mid" x={(x(3) + x(8)) / 2} y="73">Bergen</text>
+  <text class="strong" x="14" y="112">Known to the agent</text><text class="sub end" x="329" y="112">system time</text>
+  <rect class="box" x={x(1)} y="120" width={x(6) - x(1) - 1} height="28" rx="3" /><text class="mid" x={x(2) + 10} y="139">Oslo</text>
+  <rect class="box key" x={x(6) + 1} y="120" width={x(8) - x(6) - 1} height="28" rx="3" /><text class="mid" x={(x(6) + x(8)) / 2} y="139">Bergen</text>
+  <line class="ref" x1={x(4)} x2={x(4)} y1="50" y2="182" />
+  <text class="mid" x={x(4) + 24} y="198">April: ships to Oslo</text>
+  {months.map(([m, n]) => <text class="sub mid" x={x(n)} y="167">{m}</text>)}
+</Figure>

@@ -1,0 +1,30 @@
+---
+import Figure from './Figure.astro';
+type Mark = { x: number; w: number; prefill?: boolean };
+const D = 12, gap = 3;
+const lay = (seq: string, pw: number): Mark[] => {
+  let x = 8;
+  return [...seq].map((s) => { const w = s === 'D' ? D : pw; const m = { x, w, prefill: s === 'P' }; x += w + gap; return m; });
+};
+const stalled = lay('DDDDP' + 'D'.repeat(10), 90);
+const chunked = lay('DDDD' + 'PD'.repeat(6) + 'DDDD', 15);
+const big = stalled.find((m) => m.prefill)!;
+const last = chunked.filter((m) => m.prefill).at(-1)!;
+---
+<Figure id="stall" height={222}
+  alt="Two timelines with the same work. On top, a long prefill runs in one piece and no stream gets a token until it finishes. The new request's first token follows right after. Below, the prefill is cut into six chunks with a decode step after each, so streams keep moving, but the new request's first token comes later."
+  caption="The same work in both rows, over time from left to right, and not to scale. The later first token is the price of keeping everyone else moving. Real servers usually run a chunk and a decode step together in one batch.">
+  <rect class="c2" x="8" y="4" width="12" height="12" rx="2" /><text class="sub" x="26" y="14">decode step</text>
+  <rect class="c1" x="112" y="4" width="12" height="12" rx="2" /><text class="sub" x="130" y="14">prefill for a new request</text>
+  <text class="strong" x="8" y="46">Prefill in one piece</text>
+  {stalled.map((m) => <rect class={m.prefill ? 'c1' : 'c2'} x={m.x} y="56" width={m.w} height="24" rx="2" />)}
+  <text class="mid" x={big.x + big.w / 2} y="72">prefill</text>
+  <text class="sub" x={big.x + big.w + 4} y="50">first token</text><path class="line" d={`M${big.x + big.w + 1} 40 V80`} />
+  <path class="line" d={`M${big.x} 86 V92 H${big.x + big.w} V86`} />
+  <text class="sub mid" x={big.x + big.w / 2} y="108">every stream freezes</text>
+  <text class="strong" x="8" y="142">Prefill in chunks</text>
+  {chunked.map((m) => <rect class={m.prefill ? 'c1' : 'c2'} x={m.x} y="152" width={m.w} height="24" rx="2" />)}
+  {chunked.filter((m) => m.prefill).map((m) => <text class="mid" x={m.x + m.w / 2} y="168">P</text>)}
+  <path class="line" d={`M${last.x + last.w + 1} 136 V176`} /><text class="sub" x={last.x + last.w + 5} y="146">first token</text>
+  <text class="sub" x="68" y="198">streams keep moving, a little slower</text>
+</Figure>

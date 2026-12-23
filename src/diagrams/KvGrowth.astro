@@ -1,0 +1,24 @@
+---
+import Figure from './Figure.astro';
+const weights = 16, perRequest = (8192 * 131072) / 1e9;
+const x0 = 88, s = 2.7;
+const rows = [1, 15, 50].map((n) => ({ n, kv: n * perRequest }));
+---
+<Figure id="kv" height={178}
+  alt="Memory read per decode step. With 1 request, 16 GB of weights and 1 GB of KV cache. With 15 requests, 16 GB and 16 GB. With 50 requests, 16 GB and 54 GB, for 70 GB in total, close to the 80 GB limit."
+  caption="Llama 3 8B at 16-bit precision with 8K tokens per request. The weights are shared, but every request brings its own cache. All of it has to be read at every step.">
+  <rect class="c2" x="8" y="4" width="12" height="12" rx="2" /><text class="sub" x="26" y="14">weights</text>
+  <rect class="c1" x="88" y="4" width="12" height="12" rx="2" /><text class="sub" x="106" y="14">KV cache</text>
+  <text class="sub end" x="332" y="14">GB of GPU memory</text>
+  {rows.map((r, i) => (
+    <>
+      <text class="end" x={x0 - 8} y={59 + i * 34}>{r.n} request{r.n > 1 && 's'}</text>
+      <rect class="c2" x={x0} y={44 + i * 34} width={weights * s} height="22" />
+      <rect class="c1" x={x0 + weights * s + 2} y={44 + i * 34} width={r.kv * s} height="22" rx="2" />
+      <text x={x0 + (weights + r.kv) * s + 8} y={59 + i * 34}>{Math.round(weights + r.kv)}</text>
+    </>
+  ))}
+  <line class="axis" x1={x0} x2={x0} y1="38" y2="142" />
+  <line class="ref" x1={x0 + 80 * s} x2={x0 + 80 * s} y1="34" y2="146" />
+  <text class="sub end" x="332" y="164">80, the whole GPU</text>
+</Figure>

@@ -1,6 +1,7 @@
 # One entry per lesson, in suggested reading order.
 # `foundation`: background the exam assumes; it may map to no objective.
 # `legacy`: the exam names this tool but Nvidia has retired it, so teach old and new.
+- {id: transformer-primer, title: Transformer primer, foundation: true, objectives: [], covers: "Tokens, attention and blocks from scratch, with a worked example"}
 - {id: transformers, title: Inside the transformer, foundation: true, objectives: [], covers: "Circuits, modern block design, and why reasoning takes tokens"}
 - {id: tokens-and-context, title: The cost of context, foundation: true, objectives: ["3.4", "7.4"], covers: "Serving math, KV cache, prefix reuse, speculative decoding"}
 - {id: sampling-and-structure, title: Sampling and constraints, foundation: true, objectives: ["2.1", "2.3"], covers: "Truncation, nondeterminism, and how constrained decoding skews output"}

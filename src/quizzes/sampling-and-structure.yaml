@@ -61,3 +61,21 @@
     - {text: "Set a fixed seed and run it once more", why: "A seed fixes the random draws. At temperature 0 there are none, and the logits can still shift."}
     - {text: "Raise the temperature and test again", why: "That adds noise and changes what you're measuring."}
   source: nondeterminism
+- id: ss-n1
+  part: determinism
+  prompt: A teammate wants repeatable outputs from a shared LLM server, so they set temperature 0 and a fixed seed. What would you tell them?
+  options:
+    - {text: "That will work, since nothing random is left", why: "Nothing random is left in the sampling, but the logits themselves shift with the batch."}
+    - {text: "The seed is enough without temperature 0", why: "A seed only repeats the random draws. If the logits shift, the same draw can pick a different token."}
+    - {text: "Outputs can still vary with other people's traffic", correct: true, why: "Their request shares a batch whose size depends on load, and most kernels give slightly different results at different batch sizes."}
+    - {text: "Only a smaller model would be repeatable", why: "The cause is how kernels handle batches, not the size of the model."}
+  source: nondeterminism
+- id: ss-r1
+  part: format
+  prompt: "A schema has the fields \"score\", then \"explanation\". The scores seem poorly thought out, though the explanations read well. What's the cheapest fix to try?"
+  options:
+    - {text: "Ask for a longer explanation", why: "It's still written after the score, so it can only justify it."}
+    - {text: "Put the explanation before the score", correct: true, why: "Tokens are written in order. The reasoning can only shape the score if it comes first."}
+    - {text: "Drop the schema and parse free text", why: "That might help too, but you'd lose reliable output. Try the field order first."}
+    - {text: "Raise the temperature", why: "That makes the scores vary more without giving the model any more room to think."}
+  source: speak-freely

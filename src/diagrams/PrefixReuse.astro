@@ -1,0 +1,24 @@
+---
+import Figure from './Figure.astro';
+const parts = [['Tools', 62], ['System', 62], ['Msg 1', 50], ['Msg 2', 50], ['Msg 3', 50], ['New', 42]] as const;
+const cases = [['Add a message at the end', 5, -1], ['Edit message 1', 2, 2], ['Change the tool list', 0, 0]] as const;
+const xs = parts.reduce<number[]>((a, [, w], i) => [...a, i ? a[i - 1] + parts[i - 1][1] + 2 : 7], []);
+---
+<Figure id="prefix" height={234}
+  alt="Three prompts made of tools, system prompt, three messages and a new message. Adding at the end reuses everything but the new message. Editing message 1 reuses only the tools and system prompt. Changing the tool list reuses nothing."
+  caption="Reuse stops at the first token that differs, even if everything after it is unchanged.">
+  <rect class="box" x="8" y="4" width="12" height="12" rx="2" /><text class="sub" x="26" y="14">reused from cache</text>
+  <rect class="c1 deep" x="150" y="4" width="12" height="12" rx="2" /><text class="sub" x="168" y="14">must be processed</text>
+  {cases.map(([name, reuse, edit], r) => (
+    <>
+      <text class="strong" x="8" y={46 + r * 64}>{name}</text>
+      {parts.map(([p, w], i) => (
+        <>
+          <rect class={i < reuse ? 'box' : 'c1 deep'} x={xs[i]} y={55 + r * 64} width={w} height="28" rx="3" />
+          <text class="sub mid" style="fill: #fff" x={xs[i] + w / 2} y={73 + r * 64}>{p}{i === edit && '*'}</text>
+        </>
+      ))}
+    </>
+  ))}
+  <text class="sub end" x="332" y="229">* changed</text>
+</Figure>

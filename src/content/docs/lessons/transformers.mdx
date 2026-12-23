@@ -2,18 +2,19 @@
 title: Inside the transformer
 description: Circuits, modern block design, and why reasoning takes tokens.
 sidebar: { order: 1 }
-minutes: 13
+minutes: 16
 objectives: []
-sources: [attention, circuits, induction, llama3, rope, gqa, mixtral, flash-attention, attention-sinks, cot-power]
+sources: [circuits, induction, function-vectors, value-norms, llama3, rope, gqa, mixtral, flash-attention, attention-sinks, cot-power, cot-faithful]
 summary:
-  - Assumes you know what attention is. This is about what trained models do with it.
+  - Assumes the transformer primer. This is about what trained models do with that machinery.
   - Layers communicate by adding to a shared vector, the residual stream. A head splits into two parts, where to look (QK) and what to copy (OV).
-  - Induction heads, a two-layer copying circuit, are the best mechanistic account so far of in-context learning.
+  - Induction heads, a two-layer copying circuit, are the best-understood example of heads working together. How much of few-shot learning they explain is disputed.
   - Modern blocks mostly changed how position, memory and parameters are handled. In a Llama 3 8B block, about 80% of the parameters are in the feed-forward network.
   - The computation per token is fixed, so some problems can't be solved without intermediate tokens. That's the theory behind chain of thought.
 ---
 import Quiz from '../../../components/Quiz.astro';
 import Sources from '../../../components/Sources.astro';
+import InductionHead from '../../../diagrams/InductionHead.astro';
 
 <Quiz lesson="transformers" part="warmup" />
 
@@ -24,19 +25,21 @@ The usual picture is a pipeline, where each layer transforms its input and hands
 Because everything is added, the final vector is a plain sum of the embedding and every component's output. Several things follow:
 
 - **Layers can talk past each other.** Layer 2 can write to a subspace that nothing reads until layer 20.
-- **Contributions can be separated.** You can ask how much one head moved the logit for one token. Many interpretability methods rest on this.
-- **Bandwidth is scarce.** The stream has a few thousand dimensions, and every component shares them.
+- **Contributions can be separated.** A token's **logit**, its raw score before softmax, is a dot product between that token's output vector *u* and the final stream. The stream is a sum, so the logit is one too: *u · x* = Σ *u* · (each component's output), leaving aside the final normalization. You can read off how much one head moved the score for one token. Many interpretability methods rest on this.
+- **Bandwidth is scarce.** In Llama 3 8B, each of 32 layers has 14,336 feed-forward units writing into the same 4,096 dimensions. There are far more signals than independent directions, so they share overlapping ones. This is called **superposition**, and it's why single dimensions rarely mean anything by themselves.
 
 ### A head is two circuits
 
-Queries, keys and values are intermediate results. What a head does is captured by two low-rank matrices:
+A head multiplies the stream by three learned matrices to get queries, keys and values (W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub>). A fourth, W<sub>O</sub>, turns the result back into something to add to the stream. The queries, keys and values are only intermediate results. What the head does is captured by two products:
 
 | Circuit | Matrix | Decides |
 |---|---|---|
 | **QK** | W<sub>Q</sub>ᵀW<sub>K</sub> | Which positions to attend to |
 | **OV** | W<sub>O</sub>W<sub>V</sub> | What gets written if a position is attended to |
 
-The two are largely independent. A head can look in exactly the right place and copy something useless. That's why an attention heatmap is weak evidence about what a model used: it shows QK and says nothing about OV.
+In Llama 3 8B, each projection goes between 4,096 and 128 dimensions. So both products are 4,096 × 4,096 matrices with rank 128 at most: each head sees and writes only a thin slice of the stream.
+
+The two circuits are largely independent. A head can look in exactly the right place and copy something useless. That's why an attention heatmap is weak evidence about what a model used: it shows QK and says nothing about OV. A position can get a large weight and still contribute little, because its value vector is tiny. A 2020 study of BERT found exactly that for special tokens, which had looked important on weights alone.
 
 ### Induction heads
 
@@ -45,13 +48,17 @@ The clearest known example of heads working together is a circuit that completes
 1. A **previous-token head** in an earlier layer writes into each position a note of which token came before it. The position holding B now carries "I follow A".
 2. An **induction head** in a later layer sits on the second A. Its query looks for "I follow A", finds B, and its OV circuit copies B to the output.
 
+<InductionHead />
+
 It takes two layers, because the second head's keys depend on what the first one wrote. One-layer models can't form this circuit.
 
-In training, these heads appear in a sudden phase change, visible as a bump in the loss curve. Most of the model's in-context learning ability arrives in the same window. When the researchers altered the architecture to move the bump, both moved together.
+**In-context learning** means getting better at something from what's in the prompt, with no change to the weights. In training, induction heads appear in a sudden shift, visible as a bump in the loss curve. Most of the model's in-context learning arrives in the same window. When the researchers altered the architecture to move the bump, both moved together.
 
-How far to trust this: the evidence is strong for small attention-only models. For large ones, the authors themselves call the case circumstantial. The larger claim is that these heads also do *fuzzy* matching, where A only has to resemble the earlier A.
+How far to trust this? The authors measured in-context learning in a specific way: how much better the model predicts the 500th token than the 50th. That isn't the same as learning a task from examples. Their evidence is strong for small attention-only models, and they call the case for large ones circumstantial.
 
-If that holds, it gives you a working model of few-shot prompting. Examples act as patterns to be matched and continued, so consistent formatting matters, and a model may copy an example's surface features as readily as its logic.
+Later work tested the example case directly. **Few-shot prompting** means putting a few worked examples in the prompt. In a 2025 study of 12 models, switching off induction heads barely hurt few-shot accuracy, beyond what switching off random heads did. Switching off **function vector heads** hurt it a lot, especially in larger models. These heads compute a compact code for the task itself, such as "give the antonym". Many of them started training as induction heads, so copying may be a stepping stone.
+
+This site's reading is that examples do two jobs. They show patterns to copy, which is why formatting matters, and they tell the model which task it's doing.
 
 <Quiz lesson="transformers" part="circuits" />
 
@@ -62,14 +69,14 @@ If that holds, it gives you a working model of few-shot prompting. Examples act 
 | Normalization | After each sub-layer | Before it | Leaves the residual path clean, so deep stacks train more stably |
 | Position | Added to the embedding | RoPE | Relative distance, applied inside attention |
 | Attention | Every head has its own K and V | Grouped-query (GQA) | Less KV data to store and read |
-| Feed-forward | One dense network | Often a mixture of experts | More parameters for the same compute per token |
+| Feed-forward | One dense network (FFN) | Often a mixture of experts | More parameters for the same compute per token |
 | Attention kernel | Builds the full score matrix | FlashAttention | Same result with far less memory traffic |
 
-FlashAttention is worth pausing on, because it's often mistaken for an approximation. It's exact. It computes attention in tiles that fit in fast on-chip memory and never writes out the full N × N matrix. The cost was dominated by moving data, not by math. The next lesson keeps running into the same thing.
+FlashAttention is worth pausing on, because it's often mistaken for an approximation. It's exact. A GPU has a small, very fast memory on the chip (SRAM, tens of megabytes) and a large, slower one beside it (HBM, 80 GB on an H100). FlashAttention computes attention in tiles that fit in the fast one, and never writes the full N × N score matrix to the slow one. The cost was dominated by moving data, not by math. The next lesson keeps running into the same thing.
 
 ### Where the parameters are
 
-Take Llama 3 8B: 32 layers, model width 4,096, 32 query heads, 8 key-value heads, feed-forward width 14,336. The feed-forward network is gated, so it has three matrices. Ignoring small terms, one block holds:
+Take Llama 3 8B: 32 layers, model width 4,096, 32 query heads, 8 key-value heads, feed-forward width 14,336. The feed-forward network is **gated**, so it has three matrices rather than two: `FFN(x) = W₂(SiLU(W₁x) ⊙ W₃x)`. W₁ and W₃ both project up, their outputs are multiplied element by element so that one controls how much of the other passes, and W₂ projects back down. Ignoring small terms, one block holds:
 
 ```text
 Q and O:   2 × 4096 × 4096     = 33.6M
@@ -80,37 +87,36 @@ FFN:       3 × 4096 × 14336    = 176.2M
 
 Thirty-two blocks give 7.0B, and the embedding and output matrices bring it to about 8B. So attention gets the diagrams, but the feed-forward network holds most of the weights.
 
-That's also why **mixture of experts** targets it. Mixtral replaces the feed-forward network with eight experts, and a router picks two per token. The model has 47B parameters but uses 13B for any one token. The catch when serving it is that all 47B still have to sit in memory.
+That's also why **mixture of experts** targets it. Mixtral replaces each feed-forward network with eight **experts**, each a full feed-forward network of its own. In every layer, a **router**, which is a small linear layer that scores the experts, picks two for each token. The model has 47B parameters but uses 13B for any one token. The catch when serving it is that all 47B still have to sit in memory.
 
 <details>
 <summary>Go deeper: how RoPE turns absolute position into relative</summary>
 
 RoPE splits each query and key into pairs of numbers and treats each pair as a point on a plane. At position *m*, it rotates the pair by the angle *mθ*. A key at position *n* is rotated by *nθ*.
 
-Rotating both vectors by the same amount leaves their dot product unchanged, so only the difference matters:
+Rotating both vectors by the same amount leaves their dot product unchanged, so only the difference matters. With θ = 0.1, positions 5 and 8 end up 0.3 radians apart, and so do positions 1,005 and 1,008:
 
 ```text
 (R(mθ) q) · (R(nθ) k) = q · R((n − m)θ) k
 ```
 
-Each pair gets its own θ, from fast rotation to very slow. Fast pairs separate neighbors, and slow pairs stay distinguishable over long distances.
+Pair *i* gets its own θ = base<sup>−2*i*/*d*ₖ</sup>, where *d*ₖ is the length of one head's query, 128 in Llama 3 8B. The pairs run from fast rotation to very slow. Fast pairs separate neighbors, and slow pairs stay distinguishable over long distances.
 
 This is also the handle for extending context. Llama 3 raised the base frequency from the usual 10,000 to 500,000, which slows the rotations so that distant positions don't wrap around and look alike. Changing the base isn't enough by itself. Meta also grew the 405B model's training context in six stages, from 8K to 128K tokens.
 
 </details>
 
-<details>
-<summary>Go deeper: attention sinks</summary>
+### Attention sinks
 
 Softmax weights must add up to 1, so a head can't attend to *nothing*. When a head has nothing useful to do, the weight still has to go somewhere. Trained models learn to dump it on the first few tokens, whatever those tokens say. These are **attention sinks**.
 
-This explains an odd failure. To run a chat forever, you might keep only the most recent tokens in the cache. Quality doesn't fade gently. It collapses as soon as the first tokens are evicted, because every idle head loses its dumping ground and the weights shift everywhere.
+This explains an odd failure. While generating, a server stores the keys and values of earlier tokens so it doesn't have to recompute them. That store is the **KV cache**, and the next lesson is about its cost. To run a chat forever, you might keep only the most recent tokens in it. Quality doesn't fade gently. It collapses as soon as the first tokens are evicted, because every idle head loses its dumping ground and the weights shift everywhere.
+
+What those tokens *say* doesn't matter. When the researchers swapped the first four for line breaks and kept them in the cache, quality came back.
 
 The StreamingLLM fix is to keep the first few tokens *and* the recent window. It gives stable output over very long streams. But it doesn't give the model long-term memory, since whatever fell between the two is still gone.
 
 The general lesson is that you can't edit a model's cache as if it were a log file. Entries that look unimportant may be holding the computation together.
-
-</details>
 
 <Quiz lesson="transformers" part="modern" />
 
@@ -118,18 +124,21 @@ The general lesson is that you can't edit a model's cache as if it were a log fi
 
 A forward pass has a fixed number of layers. Whether the question is trivial or very hard, the model gets the same depth of computation before it has to produce a token.
 
-Complexity theory makes this precise. A standard transformer that answers immediately can't solve certain problems at scale, even with ideal weights. Examples include simulating a finite-state machine and deciding whether two nodes in a graph are connected. Both need a number of sequential steps that grows with the input, and depth doesn't grow.
+Complexity theory makes this precise. A standard transformer that answers immediately can't solve certain problems at scale, even with ideal weights. Examples include simulating a finite-state machine and deciding whether one node can reach another in a directed graph. Both need a number of sequential steps that grows with the input, and depth doesn't grow.
 
 Intermediate tokens change that. Each one is fed back in, so the output becomes working memory and the model gains sequential steps. Merrill and Sabharwal worked out how much is gained:
 
 | Intermediate steps for input length *n* | What becomes possible |
 |---|---|
-| None | No graph connectivity, no state machines |
-| About log *n* | Little more. Connectivity is still out of reach |
-| Linear in *n* | State machines, among others |
+| None | Neither state machines in general nor directed reachability |
+| About log *n* | Little more |
+| Linear in *n* | Any finite-state machine |
+| Quadratic in *n* | Directed reachability |
 | Polynomial in *n* | Any problem solvable in polynomial time |
 
-These results rest on standard complexity conjectures. They're also about what *some* setting of the weights could do, not what training finds. And they don't say that the reasoning a model writes is an honest account of how it got its answer.
+These results rest on standard complexity conjectures. They're also about what *some* setting of the weights could do, not what training finds. 
+
+Nor do they say that the reasoning a model writes is an honest account of how it got its answer. One study reordered the options in few-shot examples so the right answer was always "(A)". Models picked up the bias, never mentioned it, and wrote convincing arguments for wrong answers. Accuracy fell by as much as 36%. Those were 2023 models, but the warning stands: read a reasoning trace as evidence, not as a log.
 
 ### What to do with this
 

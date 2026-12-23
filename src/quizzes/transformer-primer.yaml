@@ -1,0 +1,81 @@
+- id: tp-w1
+  part: warmup
+  prompt: You ask an LLM a question. Which of these is changed by its reading your prompt?
+  options:
+    - {text: "Its weights, slightly", why: "Weights only change during training. They're frozen while the model runs."}
+    - {text: "Only the numbers computed for this input", correct: true, why: "The prompt affects the activations for this run. Once it ends, the model is exactly as it was."}
+    - {text: "Its vocabulary, if you use new words", why: "The vocabulary is fixed before training. New words are split into known pieces."}
+    - {text: "A built-in memory of past questions", why: "The model has none. If a chat app remembers, it's because old text was put back in the prompt."}
+  source: nv-inference
+- id: tp-w2
+  part: warmup
+  prompt: A training text has 1,000 tokens. Roughly how many next-token predictions does an LLM learn from in one pass over it?
+  options:
+    - {text: "One, for the final token", why: "That's how it's used when writing. In training, every position makes a prediction."}
+    - {text: "About 1,000, one per position", correct: true, why: "Each position predicts the token after it, all in the same pass. Each position is blocked from seeing later tokens, so it can't cheat."}
+    - {text: "About 128,000, one per vocabulary entry", why: "Each prediction is a distribution over the whole vocabulary, but that counts as one prediction."}
+    - {text: "About a million, one per pair of tokens", why: "Attention computes a score for each pair. Those are steps inside the model, not predictions."}
+  source: attention
+- id: tp-o1
+  part: output
+  prompt: What is a logit?
+  options:
+    - {text: "A token's raw score before softmax", correct: true, why: "It can be any real number. Softmax turns the full set into probabilities."}
+    - {text: "A token's probability of coming next", why: "That's what you have after softmax."}
+    - {text: "A token's position in the vocabulary", why: "That's the token's ID."}
+    - {text: "A token's vector from the embedding matrix", why: "That's its embedding, which is the input to the first block."}
+  source: attention
+- id: tp-a1
+  part: attention
+  prompt: In the worked example, you double the value vector of "server" and change nothing else. What happens?
+  options:
+    - {text: "Its weight goes up, and so does the output", why: "Weights come from queries and keys. Values don't affect them."}
+    - {text: "Its weight stays at 0.73, and the output changes", correct: true, why: "The value sets what is passed on, not how much is taken. The same share of a bigger vector is a bigger contribution."}
+    - {text: "Nothing, since softmax normalizes it away", why: "Softmax acts on the scores. The values are multiplied in afterwards."}
+    - {text: "The other weights shrink to compensate", why: "Weights only trade off against each other when the scores change."}
+  source: attention
+- id: tp-a2
+  part: attention
+  prompt: You append one token to a 500-token context. Which existing results have to be recomputed?
+  options:
+    - {text: "All 500 positions, in every layer", why: "The causal mask stops earlier positions from reading the new token, so they can't change."}
+    - {text: "Only the position just before it", why: "That position can't read later tokens either."}
+    - {text: "None of them", correct: true, why: "No earlier position can see the new token. Only the new position needs computing, which is what makes caching possible."}
+    - {text: "Only the results in the last layer", why: "The mask applies in every layer, so earlier positions stay the same throughout."}
+  source: attention
+- id: tp-b1
+  part: block
+  prompt: You remove attention from every block and keep the rest. What can the model still use to predict the next token?
+  options:
+    - {text: "The whole context, but less accurately", why: "Nothing else in a block moves information between positions."}
+    - {text: "Only the token at that position", correct: true, why: "The feed-forward network sees one position at a time, so nothing from other tokens can reach the prediction. In models that add position inside attention, position is lost too."}
+    - {text: "The last few tokens, through the residual line", why: "The residual line carries each position's own vector. It doesn't link positions."}
+    - {text: "Nothing, so predictions become random", why: "Knowing the current token still helps a lot. It's enough to learn which words often follow which."}
+  source: attention
+- id: tp-f1
+  part: final
+  prompt: An agent "calls a tool". What does the model itself actually do?
+  options:
+    - {text: "It runs the function and waits for the result", why: "The model can't run anything. The program around it does."}
+    - {text: "It writes tokens that your code acts on", correct: true, why: "Your code runs the tool and appends the result to the context, and the model carries on from there."}
+    - {text: "It switches to a separate tool-using network", why: "The same weights produce every token, whatever it's for."}
+    - {text: "It updates its weights with the tool's answer", why: "The answer goes into the context. The weights stay frozen."}
+  source: llama3
+- id: tp-f2
+  part: final
+  prompt: Why does each token need separate key and value vectors, rather than one vector for both?
+  options:
+    - {text: "To double the memory available to attention", why: "It does store more numbers, but that's a cost and not the reason."}
+    - {text: "Being findable and being useful are different jobs", correct: true, why: "\"Server\" might be matched because it's a singular noun, yet pass on that it's the thing that crashed."}
+    - {text: "Softmax can't be applied to a single vector", why: "Softmax is applied to scores, and you could compute those with a shared vector."}
+    - {text: "One is used in training and the other when running", why: "Both are used in both."}
+  source: attention
+- id: tp-f3
+  part: final
+  prompt: A base model is asked "What is the capital of France?" and replies "What is the capital of Spain?" Why?
+  options:
+    - {text: "It never learned the answer", why: "It almost certainly did. Asked to continue \"The capital of France is\", it would do well."}
+    - {text: "It's continuing the text in a plausible way", correct: true, why: "Questions like this often appear in lists. Post-training is what teaches a model to answer instead."}
+    - {text: "Its context window is too short", why: "The question is only a few tokens long."}
+    - {text: "The causal mask hides the question", why: "The mask hides later tokens. The question comes earlier, so it's fully visible."}
+  source: llama3

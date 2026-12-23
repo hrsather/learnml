@@ -13,6 +13,7 @@ All from December 2026 unless noted.
 | Reading and quiz status stays in the browser | Uses local storage rather than cookies. See below |
 | Discussion notes go in `study/progress.md` | Everything should live in the repo, not only in Claude's memory |
 | Work goes straight to `main` | Requested by the owner |
+| Go deeper where the reader shows gaps or asks | The site should grow around what they need, not only the exam list |
 | Labs come later | Reading and quizzes first |
 
 ## Keeping progress in Safari

@@ -2,9 +2,9 @@
 title: Agent memory
 description: Short-term and long-term memory for agents, what to write, and how to retrieve it.
 sidebar: { order: 9 }
-minutes: 15
+minutes: 20
 objectives: ["1.4", "5.1", "5.4", "5.5"]
-sources: [coala, memgpt, generative-agents, lost-middle, lc-memory, lg-persistence, longmemeval, zep, minja, ibm-memory, context-engineering]
+sources: [coala, memgpt, generative-agents, lost-middle, lc-memory, lg-persistence, mem0, longmemeval, zep, minja, ibm-memory, context-engineering]
 summary:
   - An LLM keeps nothing between calls. Memory is whatever your system stores and puts back into the prompt.
   - Short-term memory belongs to one conversation. The main problem is fitting it into the context window.
@@ -14,16 +14,28 @@ summary:
 ---
 import Quiz from '../../../components/Quiz.astro';
 import Sources from '../../../components/Sources.astro';
+import MemoryMap from '../../../diagrams/MemoryMap.astro';
+import TwoTimelines from '../../../diagrams/TwoTimelines.astro';
 
 Try these two before reading. Guessing wrong is fine, and it makes the answer easier to remember later.
 
 <Quiz lesson="agent-memory" part="warmup" />
 
+## The big picture
+
+An **agent** is a model in a loop. It can ask for tools, which are functions your code runs, and the results go back into its context. The model itself keeps nothing between calls. All it ever has is its weights and its **context window**, the text you send it this time.
+
+So "memory" is a system around the model that saves things and puts the right ones back:
+
+<MemoryMap />
+
 ## Short-term memory
 
 Short-term memory is the state of one conversation, or **thread**: its messages, plus things like uploaded files and retrieved documents. Two separate problems hide inside it.
 
-**Surviving a restart.** The state has to be saved somewhere. In LangGraph, a **checkpointer** saves a thread's state as it runs, keyed by `thread_id`. That is also what makes pausing for human approval, recovering from faults and rewinding a run possible. The in-memory version loses everything when the process stops, so production needs one backed by a database.
+**Surviving a restart.** The state has to be saved somewhere. In LangGraph, a library that runs an agent as a graph of steps over shared state, a **checkpointer** saves a thread's state as it runs, keyed by `thread_id`. That is also what makes pausing for human approval, recovering from faults and rewinding a run possible. The in-memory version loses everything when the process stops, so production needs one backed by a database.
+
+Be careful with steps that act on the world. If a run crashes partway through a step, resuming may run that step again. Give refunds, emails and orders an ID that lets the other system ignore a repeat.
 
 **Fitting in the context window.** A long history eventually overflows. It causes trouble well before that, because models get distracted by stale content while you pay for every token. The usual fixes, from lightest to heaviest:
 
@@ -34,7 +46,9 @@ Short-term memory is the state of one conversation, or **thread**: its messages,
 | Compact | Replaces history with a summary | Can lose a detail that matters later |
 | Take notes | Writes key points outside the window to reload later | The agent has to know what's worth noting |
 
-A bigger window doesn't solve this. In "Lost in the Middle", models used information best at the start or end of the context and worst in the middle.
+The first three edit the history, so each one also breaks prefix caching from that point on. Notes don't, unless you then clear what they cover. "The cost of context" works out when that's worth it.
+
+A bigger window doesn't solve this. "Lost in the Middle" tested models from 2023 and found that they used information best at the start or end of the context, and worst in the middle.
 
 <details>
 <summary>Go deeper: MemGPT treats context like RAM</summary>
@@ -61,7 +75,7 @@ Long-term memory is available from any thread. In LangGraph it lives in a **stor
 | Kind | Holds | Example | Often built as |
 |---|---|---|---|
 | **Semantic** | Facts | "This customer is on the Pro plan" | A profile or a collection of facts |
-| **Episodic** | Experiences | How the agent solved a similar ticket | Logged runs, reused as few-shot examples |
+| **Episodic** | Experiences | How the agent solved a similar ticket | Logged runs, reused as worked examples in the prompt |
 | **Procedural** | Rules and skills | "Always confirm before a refund" | The prompt, the code and the model weights |
 
 CoALA adds a fourth, **working memory**, for whatever is active in the current step.
@@ -81,6 +95,8 @@ Use a profile for a small, fixed set of fields. Use a collection when you can't 
 
 ## When to write
 
+The **hot path** is the code a user is waiting on.
+
 | | In the hot path | In the background |
 |---|---|---|
 | **When** | Before the agent replies | In a separate job, later |
@@ -93,15 +109,41 @@ A common mix is to save explicit requests ("remember that I'm vegetarian") in th
 
 <Quiz lesson="agent-memory" part="writing" />
 
+## What a write looks like
+
+Saving a memory is more than appending text. Mem0, one memory system, works in three steps:
+
+1. **Extract** candidate facts from the conversation.
+2. **Look up** similar memories that are already stored.
+3. **Decide**, with a model, whether to add, update, delete or do nothing.
+
+Skip steps 2 and 3, and the store fills with duplicates and contradictions that retrieval then has to sort out. A stored record might look like this:
+
+```json
+{
+  "user": "u_42",
+  "kind": "semantic",
+  "fact": "Lives in Bergen",
+  "valid_from": "2025-03",
+  "valid_to": null,
+  "recorded_at": "2025-06-12",
+  "source": "thread_981/msg_14"
+}
+```
+
+The layout is this site's own example. The dates and the source look like clutter now, but the section on production needs all of them.
+
 ## How to retrieve
 
-Similarity search alone treats a two-year-old fact and yesterday's correction as equals. The Generative Agents paper ranks memories on three signals instead:
+The usual starting point is **similarity search**: turn the query and each memory into an embedding, a single vector for the whole text, and return the memories whose vectors point in the closest direction. Used alone, it ranks a trivial remark as highly as a crucial one. The Generative Agents paper ranks on three signals instead:
 
 - **Recency:** decays with the time since the memory was last *retrieved*, not since it was created. The paper multiplies by 0.995 for each hour.
 - **Importance:** a score the LLM gives when the memory is created. Eating breakfast scores low, and a breakup scores high.
 - **Relevance:** embedding similarity to the current situation.
 
 Each signal is scaled to between 0 and 1, then combined as a weighted sum.
+
+Notice what this recency measures: *attention*, not truth. A stale fact that keeps being used keeps refreshing its own score. To prefer newer facts, rank by when each was recorded, or retire the old one when the new one arrives.
 
 <details>
 <summary>Go deeper: how scaling can change the winner</summary>
@@ -136,20 +178,24 @@ This is how an agent goes from "asked about refunds on Monday, Tuesday and Frida
 
 ### Facts change
 
-Overwriting a fact when it changes loses history. Never overwriting leaves the agent with contradictions. Databases have an old answer to this, and Zep's agent memory uses it: **bi-temporal** records, which track two timelines.
+Overwriting a fact when it changes loses history. Never overwriting leaves the agent with contradictions. Databases have an old answer to this, and Zep, another memory system, uses it: **bi-temporal** records, which track two timelines.
 
 | Timeline | Question it answers | Example |
 |---|---|---|
-| **Valid time** | When was this true in the world? | Lived in Oslo from 2021 until March 2025 |
+| **Valid time** | When was this true in the world? | Lived in Oslo until March 2025, then Bergen |
 | **System time** | When did we know it? | Learned about the move in June 2025 |
 
-When a new fact contradicts an old one, the old one isn't deleted. Its validity is closed off at the moment the new one begins. The agent can then answer "where do they live?" and "where did they live in 2023?", and you can also explain why it gave an outdated answer in April.
+Suppose the agent ships an order in April, between the move and the news of it:
+
+<TwoTimelines />
+
+When a new fact contradicts an old one, the old one isn't deleted. Its validity is closed off at the moment the new one begins. The agent can then answer "where do they live?" and "where did they live in 2023?", and you can also explain why it shipped to Oslo in April.
 
 Zep has an LLM compare each new fact with similar stored ones to spot contradictions. So every write costs a retrieval and a model call, which is another reason to write in the background.
 
 ### Memory is an attack surface
 
-Prompt injection usually ends with the conversation. Injected *memory* persists, and it reaches other people if they share a store.
+**Prompt injection** is text that tricks a model into following an attacker's instructions. It usually ends with the conversation. Injected *memory* persists, and it reaches other people if they share a store.
 
 The MINJA attack needs no access to the database. The attacker only chats with the agent, and leads it to write its own flawed reasoning into memory as a successful example. Later, another user asks something related, the agent retrieves that record as a worked example, and follows it. Across the paper's settings, the malicious records got into memory **98%** of the time, and the attack then succeeded about 77% of the time on average. The main assumption is that users share a memory bank.
 
@@ -161,6 +207,10 @@ Some defenses follow from how it works:
 - **Don't save a run as a good example** just because it finished. Require a check that it was right.
 
 These reduce the risk rather than remove it.
+
+### Deleting has to reach everything
+
+When someone asks you to delete their data, removing the original message isn't enough. Their details also live in summaries, extracted facts, embeddings and any conclusions drawn from them. You can find those only if every derived record carries a `source` field too. Plan for it when you design the record, because it's hard to add later.
 
 ### Knowing whether it works
 
@@ -174,7 +224,7 @@ These reduce the risk rather than remove it.
 
 On this benchmark, long-context models that were handed the full history did 30% to 60% worse than when they were given only the relevant sessions. So skipping memory design and pasting everything in isn't a free pass.
 
-The authors' ablations suggest some practical defaults: store individual exchanges rather than whole sessions, index them by extracted facts as well as raw text, and use dates in the query to narrow the search.
+The authors also changed one design choice at a time. Their results suggest some practical defaults: store individual exchanges rather than whole sessions, index them by extracted facts as well as raw text, and use dates in the query to narrow the search.
 
 Run your evals in two stages. First check whether the right memory was *retrieved*, then whether the model *used* it. The fixes are completely different.
 
@@ -191,7 +241,7 @@ Exam objectives here are about choosing the right mechanism. These cues usually 
 | Learn from how past tasks went | Episodic memory |
 | Improve its own instructions | Procedural memory |
 | Context is full or replies are getting slow | Clear tool results, then compact |
-| Uses outdated facts | Recency, or updating instead of adding |
+| Uses outdated facts | Rank by date recorded, or retire the old fact on write |
 
 The table is this site's own summary of the lesson, not something Nvidia has published.
 

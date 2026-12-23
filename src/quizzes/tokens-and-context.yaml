@@ -9,18 +9,18 @@
   source: nv-inference
 - id: tc-w2
   part: warmup
-  prompt: An agent runs 10 steps and then 50, adding the same number of tokens each time. Without caching, how does its total input grow?
+  prompt: An agent has 3,000 tokens of fixed instructions and adds 1,000 tokens per step. Without caching, how does its total input over 50 steps compare with 10?
   options:
     - {text: "About 5 times", why: "That would be true if each step's input stayed the same size. Here it keeps growing."}
-    - {text: "Well over 10 times", correct: true, why: "Each step resends everything before it, so the total grows with roughly the square of the number of steps."}
-    - {text: "Exactly 50 times", why: "The growth depends on the ratio between the runs, not on the step count alone."}
-    - {text: "It stays flat after the first step", why: "That's closer to what caching achieves for the prefill work per step."}
+    - {text: "About 18 times", correct: true, why: "Each step resends everything before it: 1,375,000 tokens against 75,000. The history part grows with the square of the step count."}
+    - {text: "About 25 times", why: "That's the limit for a purely quadratic cost. The fixed instructions add a part that only grows linearly."}
+    - {text: "About 50 times", why: "The growth depends on the ratio between the two runs, not on the step count alone."}
   source: nv-inference
 - id: tc-k1
   part: cache
   prompt: A 32-layer model has 8 KV heads of size 128 and uses 16-bit numbers. How big is the KV cache for one 32K-token request?
   options:
-    - {text: "About 0.5 GB", why: "Check the factor of 2 for keys and values, and the 2 bytes per number."}
+    - {text: "About 1 GB", why: "That's what you get if you leave out both the 2 for keys and values and the 2 bytes per number."}
     - {text: "About 4 GB", correct: true, why: "2 × 32 × 8 × 128 × 2 bytes = 128 KB per token, and 32K of those is about 4 GB."}
     - {text: "About 16 GB", why: "That's what you'd get with 32 KV heads. Sharing among 8 cuts it to a quarter."}
     - {text: "About 64 GB", why: "That's 16 times too high. Work out the bytes per token first, then multiply by the length."}
@@ -54,10 +54,37 @@
   source: speculative
 - id: tc-f3
   part: final
-  prompt: Server A reaches 3,000 tokens per second. Server B reaches 2,400 but meets your latency targets at a higher request rate. Which has the better goodput?
+  prompt: Your target is a first token within a second and 50 ms per token after that. Server A peaks at 3,000 tokens per second, but only meets the target up to 4 requests per second. Server B peaks at 2,400 and meets it up to 6. Which suits a chat app?
   options:
     - {text: "Server A, since it produces more tokens", why: "Tokens that arrive after the deadline count for throughput but not for goodput."}
     - {text: "Server B, since it serves more requests on time", correct: true, why: "Goodput is the highest request rate that still meets your latency targets."}
-    - {text: "Neither, since goodput measures output quality", why: "It's a serving metric and says nothing about how good the text is."}
+    - {text: "Server A, with extra requests waiting in a queue", why: "Time in the queue counts toward the wait for the first token, so those requests miss the target."}
     - {text: "They're equal once batch sizes match", why: "Two systems can use the same batch size and still schedule work very differently."}
   source: distserve
+- id: tc-s1
+  part: serving
+  prompt: Fifty requests decode together in almost the same time per step as one, ignoring KV cache. Why?
+  options:
+    - {text: "The GPU splits its memory bandwidth 50 ways", why: "That would make each request slower. They share one read rather than splitting it."}
+    - {text: "One read of the weights serves all of them", correct: true, why: "Reading the weights is nearly the whole cost of a step, and the same weights multiply every request's vectors. The extra math is small by comparison."}
+    - {text: "Each request uses a different part of the model", why: "In a dense model, every request uses all the weights."}
+    - {text: "The scheduler skips requests that are waiting", why: "All fifty get a token at each step."}
+  source: nv-inference
+- id: tc-c1
+  part: scheduling
+  prompt: You switch on chunked prefill and halve the chunk size. What do you expect?
+  options:
+    - {text: "Shorter pauses, and a later first token for new requests", correct: true, why: "Each chunk holds up running streams for less time, but a long prompt now needs more turns before it can answer."}
+    - {text: "Shorter pauses, and an earlier first token for new requests", why: "The pauses do shrink. But the prompt is spread over more steps, so its first token comes later."}
+    - {text: "Longer pauses, and a later first token for new requests", why: "Smaller chunks mean less work between decode steps, so pauses get shorter."}
+    - {text: "No change, since the total work is the same", why: "The total is about the same. What changes is who waits, and for how long."}
+  source: sarathi
+- id: tc-a2
+  part: agents
+  prompt: An agent can clear 40,000 old tokens that have 20,000 tokens after them. Cached reads cost a tenth of the normal price. It expects one more step. On cost alone, should it clear?
+  options:
+    - {text: "Yes, since 40,000 is more than 20,000", why: "The two are priced differently. The 20,000 would be re-read at full price, and the 40,000 are saved at a tenth."}
+    - {text: "Yes, since clearing always reduces the bill", why: "Clearing breaks the cache for everything after it, which has to be earned back."}
+    - {text: "No, since it takes about 4 to 5 steps to pay off", correct: true, why: "The extra cost is 20,000 × 0.9 = 18,000. Each step from then on saves 40,000 × 0.1 = 4,000, so it takes 4.5 steps."}
+    - {text: "No, since cleared tokens are still billed", why: "Once cleared, they're no longer sent, so they aren't billed."}
+  source: anthropic-caching

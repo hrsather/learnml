@@ -1,0 +1,21 @@
+---
+import Figure from './Figure.astro';
+---
+<Figure id="induction" height={232}
+  alt="A row of tokens: Acme, Corp, then others, then Acme again. Step 1, an early head notes on Corp that it follows Acme. Step 2, at the second Acme, a later head searches for the token that follows Acme and finds Corp. Step 3, it copies Corp back to the second Acme, which then predicts Corp as the next token."
+  caption="Here A is Acme and B is Corp. Step 1 happens in an earlier layer than steps 2 and 3. Without that note, the later head would have nothing to search for.">
+  <text class="mid" x="150" y="20">2. search for “follows Acme”</text>
+  <path class="line key" d="M212 82 V32 H112 V80" marker-end="url(#arrow-key-induction)" />
+  <rect class="box" x="8" y="84" width="56" height="32" rx="5" /><text class="mid" x="36" y="105">Acme</text>
+  <rect class="box key" x="82" y="84" width="54" height="32" rx="5" /><text class="mid" x="109" y="105">Corp</text>
+  <text class="mid" x="160" y="104">…</text>
+  <rect class="box" x="184" y="84" width="56" height="32" rx="5" /><text class="mid" x="212" y="105">Acme</text>
+  <rect class="box key dash" x="272" y="84" width="54" height="32" rx="5" /><text class="mid" x="299" y="105">Corp</text>
+  <text class="sub mid" x="299" y="74">predicted</text>
+  <path class="line" d="M36 116 V144 H95 V120" marker-end="url(#arrow-induction)" />
+  <text x="8" y="164">1. note</text>
+  <text x="8" y="181">“follows Acme”</text>
+  <path class="line key" d="M122 116 V202 H212 V120" marker-end="url(#arrow-key-induction)" />
+  <text class="mid" x="167" y="222">3. copy “Corp” here</text>
+  <path class="line" d="M240 100 H270" marker-end="url(#arrow-induction)" />
+</Figure>

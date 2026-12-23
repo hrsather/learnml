@@ -1,0 +1,27 @@
+---
+import Figure from './Figure.astro';
+const paths = [
+  { t: 'A', y: 62, p: '0.90', ok: '1% valid', out: '0.009', share: '8%', pick: '90%' },
+  { t: 'B', y: 142, p: '0.10', ok: '100% valid', out: '0.100', share: '92%', pick: '10%' },
+];
+---
+<Figure id="paths" height={256}
+  alt="Two possible first tokens. A has probability 0.90 but only 1 percent of its continuations are valid, giving 0.009. B has probability 0.10 and all its continuations are valid, giving 0.100. The model's share among valid outputs is 8 percent for A and 92 percent for B, but constrained decoding picks A 90 percent of the time."
+  caption="The mask only checks whether a token is legal now, and both are. It can't see that the model would rarely finish A in a valid way, so it often forces the model onto an unlikely path.">
+  <text class="sub mid" x="102" y="14">first token</text><text class="sub mid" x="208" y="14">the rest</text><text class="sub mid" x="300" y="14">valid prob.</text>
+  <circle class="box" cx="16" cy="102" r="8" />
+  {paths.map((q) => (
+    <>
+      <path class="line" d={`M23 ${q.y < 100 ? 97 : 107} L82 ${q.y}`} marker-end="url(#arrow-paths)" />
+      <text class="sub mid" x="46" y={q.y < 100 ? 66 : 150}>{q.p}</text>
+      <rect class="box key" x="84" y={q.y - 17} width="36" height="34" rx="5" /><text class="mid strong" x="102" y={q.y + 5}>{q.t}</text>
+      <path class="line" d={`M120 ${q.y} H276`} marker-end="url(#arrow-paths)" />
+      <text class="mid" x="198" y={q.y - 8}>{q.ok}</text>
+      <text class="mid" x="306" y={q.y + 5}>{q.out}</text>
+    </>
+  ))}
+  <line class="axis" x1="8" x2="332" y1="178" y2="178" />
+  <text class="strong mid" x="248" y="198">A</text><text class="strong mid" x="306" y="198">B</text>
+  <text x="8" y="220">Model, valid outputs only</text><text class="mid" x="248" y="220">8%</text><text class="mid" x="306" y="220">92%</text>
+  <text x="8" y="244">Constrained decoding</text><text class="mid" x="248" y="244">90%</text><text class="mid" x="306" y="244">10%</text>
+</Figure>

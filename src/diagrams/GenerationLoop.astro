@@ -1,0 +1,27 @@
+---
+import Figure from './Figure.astro';
+const probs = [['because', 0.46], ['.', 0.31], ['and', 0.12]] as const;
+---
+<Figure id="loop" height={236}
+  alt="The tokens The, server, crashed go into the model. It outputs a probability for each possible next token. One is picked, here because, and added to the end of the input, and the loop repeats."
+  caption="One turn of the loop. The probabilities are made up, and the model outputs one for every token it knows, not just three.">
+  <rect class="box" x="10" y="12" width="46" height="30" rx="5" /><text class="mid" x="33" y="32">The</text>
+  <rect class="box" x="62" y="12" width="60" height="30" rx="5" /><text class="mid" x="92" y="32">server</text>
+  <rect class="box" x="128" y="12" width="70" height="30" rx="5" /><text class="mid" x="163" y="32">crashed</text>
+  <rect class="box key dash" x="204" y="12" width="74" height="30" rx="5" /><text class="mid" x="241" y="32">because</text>
+  <path class="line" d="M10 46 V52 H198 V46" /><path class="line" d="M104 52 V72" marker-end="url(#arrow-loop)" />
+  <rect class="box" x="30" y="74" width="148" height="38" rx="5" /><text class="mid" x="104" y="98">Model</text>
+  <path class="line" d="M104 112 V138" marker-end="url(#arrow-loop)" />
+  <text class="sub" x="10" y="154">Probability of each next token</text>
+  {probs.map(([t, p], i) => (
+    <>
+      <text class="end" x="68" y={177 + i * 22}>{t}</text>
+      <rect class="c1" x="76" y={166 + i * 22} width={p * 220} height="14" rx="3" />
+      <text class="sub" x={82 + p * 220} y={177 + i * 22}>{p.toFixed(2)}</text>
+    </>
+  ))}
+  <path class="line key" d="M214 173 H310 V27 H282" marker-end="url(#arrow-key-loop)" />
+  <text class="sub end" x="302" y="96">pick one,</text>
+  <text class="sub end" x="302" y="112">append it,</text>
+  <text class="sub end" x="302" y="128">repeat</text>
+</Figure>

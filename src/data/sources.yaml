@@ -39,3 +39,11 @@
 - {id: longmemeval, title: "LongMemEval: Benchmarking Chat Assistants on Long-Term Memory", by: "Wu et al.", url: "https://arxiv.org/abs/2410.10813", checked: "2026-12-23"}
 - {id: zep, title: "Zep: A Temporal Knowledge Graph Architecture for Agent Memory", by: "Rasmussen et al.", url: "https://arxiv.org/abs/2501.13956", checked: "2026-12-23"}
 - {id: minja, title: "Memory Injection Attacks on LLM Agents via Query-Only Interaction", by: "Dong et al.", url: "https://arxiv.org/abs/2503.03704", checked: "2026-12-23"}
+- {id: function-vectors, title: "Which Attention Heads Matter for In-Context Learning?", by: "Yin and Steinhardt", url: "https://arxiv.org/abs/2502.14010", checked: "2026-12-23"}
+- {id: value-norms, title: "Attention is Not Only a Weight", by: "Kobayashi et al.", url: "https://arxiv.org/abs/2004.10102", checked: "2026-12-23", note: Read at abstract level.}
+- {id: cot-faithful, title: "Language Models Don't Always Say What They Think", by: "Turpin et al.", url: "https://arxiv.org/abs/2305.04388", checked: "2026-12-23", note: Read at abstract level.}
+- {id: min-p-critique, title: "Min-p, Max Exaggeration", by: "Schaeffer et al.", url: "https://arxiv.org/abs/2506.13681", checked: "2026-12-23", note: Read at abstract level.}
+- {id: say-what-you-mean, title: "Say What You Mean: A Response to 'Let Me Speak Freely'", by: ".txt, makers of Outlines", url: "https://blog.dottxt.ai/say-what-you-mean.html", checked: "2026-12-23"}
+- {id: self-consistency, title: "Self-Consistency Improves Chain of Thought Reasoning", by: "Wang et al.", url: "https://arxiv.org/abs/2203.11171", checked: "2026-12-23"}
+- {id: mem0, title: "Mem0: Building Production-Ready AI Agents with Scalable Long-Term Memory", by: "Chhikara et al.", url: "https://arxiv.org/abs/2504.19413", checked: "2026-12-23"}
+- {id: anthropic-caching, title: "Prompt caching", by: Anthropic, url: "https://platform.claude.com/docs/en/build-with-claude/prompt-caching", checked: "2026-12-23"}

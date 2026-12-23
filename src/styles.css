@@ -2,3 +2,25 @@
 .sl-markdown-content { font-size: 1.0625rem; line-height: 1.7; }
 .sl-markdown-content table { display: block; overflow-x: auto; }
 .sidebar-content a.is-read::after { content: ' ✓'; }
+
+/* Diagrams */
+.figure { margin-block: 1.75rem; }
+.figure svg { display: block; width: 100%; max-width: 30rem; height: auto; margin-inline: auto; }
+.figure figcaption { max-width: 34rem; margin: 0.75rem auto 0; font-size: var(--sl-text-sm); line-height: 1.5; color: var(--sl-color-gray-2); }
+.figure text { font: 13px var(--__sl-font, system-ui, sans-serif); fill: var(--sl-color-white); }
+.figure text.sub { font-size: 12px; fill: var(--sl-color-gray-2); }
+.figure text.mid { text-anchor: middle; }
+.figure text.end { text-anchor: end; }
+.figure text.strong { font-weight: 600; }
+.figure .box { fill: var(--sl-color-gray-6); stroke: var(--sl-color-gray-4); }
+.figure .box.key { stroke: #3987e5; stroke-width: 2; }
+.figure .box.dash { stroke-dasharray: 5 4; }
+.figure .line { fill: none; stroke: var(--sl-color-gray-3); stroke-width: 1.5; }
+.figure .line.key { stroke: #3987e5; stroke-width: 2; }
+.figure .axis { stroke: var(--sl-color-gray-4); }
+.figure .ref { stroke: var(--sl-color-gray-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.figure .arrow { fill: var(--sl-color-gray-3); }
+.figure .arrow-key { fill: #3987e5; }
+.figure .c1 { fill: #3987e5; }
+.figure .c1.deep { fill: #2f6fbf; }
+.figure .c2 { fill: #199e70; }

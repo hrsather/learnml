@@ -16,7 +16,7 @@ So never explain gradient descent, softmax or Kubernetes basics. Do explain LLM,
 - **Self-contained.** A lesson must make sense without opening a link. Bring findings from papers, engineering blogs and production practice into the text itself.
 - **Summary first.** Every lesson opens with a summary, so the reader can decide whether to read on. Don't build anything that skips content for them.
 - **Frequent quizzes.** Two questions before reading, one after each major section, three to five at the end. Test reasoning, not recall of wording. Every option says why it's right or wrong.
-- **Sourced.** Read the source before citing it. Say when evidence is weak, and when something is this site's own judgment.
+- **Sourced.** Read the source before citing it. Look for work that disputes it, and say so if you find any. Say when evidence is weak, and when something is this site's own judgment.
 - **Diagrams where they help.** Use one when a relationship is easier to see than to read. Draw them as Astro components in `src/diagrams/`, using the shared classes. They must read at phone width and have a text alternative.
 - **Old and new.** When the exam names a tool that Nvidia has retired or renamed, teach both.
 - **Dark theme only.**

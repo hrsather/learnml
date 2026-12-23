@@ -1,0 +1,23 @@
+---
+import Figure from './Figure.astro';
+const steps = [
+  ['Token IDs', 'n'],
+  ['Embedding matrix', 'n × 4,096'],
+  ['32 blocks', 'n × 4,096'],
+  ['Output matrix', 'n × 128,000 logits'],
+  ['Softmax, last row only', '128,000 probabilities'],
+] as const;
+---
+<Figure id="shapes" height={294}
+  alt="Data shapes through Llama 3 8B, for n tokens. Token IDs, n numbers. After the embedding matrix, n by 4,096. After 32 blocks, still n by 4,096. After the output matrix, n by 128,000 logits. After softmax on the last row, 128,000 probabilities for the next token."
+  caption="The whole model, with the shape of the data after each step. The blocks never change the shape, which is why you can stack as many as you like.">
+  <text class="sub mid" x="96" y="14">step</text><text class="sub" x="196" y="14">data after it</text>
+  {steps.map(([name, shape], i) => (
+    <>
+      <rect class:list={['box', { key: i === 2 }]} x="8" y={24 + i * 56} width="176" height="34" rx="5" />
+      <text class="mid" x="96" y={46 + i * 56}>{name}</text>
+      <text x="196" y={46 + i * 56}>{shape}</text>
+      {i < 4 && <path class="line" d={`M96 ${58 + i * 56} V${78 + i * 56}`} marker-end="url(#arrow-shapes)" />}
+    </>
+  ))}
+</Figure>

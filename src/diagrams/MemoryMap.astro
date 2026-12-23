@@ -1,0 +1,26 @@
+---
+import Figure from './Figure.astro';
+const kinds = [['Semantic', 'facts', 18], ['Episodic', 'past runs', 122], ['Procedural', 'rules', 226]] as const;
+---
+<Figure id="memory" height={286}
+  alt="The context window holds instructions, retrieved memories and recent messages. A checkpointer saves and restores the state of one thread. Below, a long-term store shared across threads holds semantic, episodic and procedural memory. Memories are retrieved into the context window and written back from it."
+  caption="The model only ever sees the top box. Everything else is storage that your code copies in and out. Procedural memory can also live in your code or the model's weights, which aren't shown.">
+  <text class="strong" x="8" y="16">Context window</text>
+  <rect class="box key" x="8" y="24" width="206" height="96" rx="6" />
+  <text x="20" y="48">Instructions</text><text x="20" y="74">Retrieved memories</text><text x="20" y="100">Recent messages</text>
+  <rect class="box" x="258" y="42" width="74" height="60" rx="6" />
+  <text class="mid" x="295" y="68">Check-</text><text class="mid" x="295" y="85">pointer</text>
+  <text class="sub mid" x="236" y="54">save</text><text class="sub mid" x="236" y="100">load</text>
+  <path class="line" d="M214 62 H256" marker-end="url(#arrow-memory)" /><path class="line" d="M258 84 H216" marker-end="url(#arrow-memory)" />
+  <text class="sub mid" x="295" y="120">one thread</text>
+  <path class="line" d="M60 188 V122" marker-end="url(#arrow-memory)" /><text class="sub" x="68" y="158">retrieve</text>
+  <path class="line" d="M156 120 V186" marker-end="url(#arrow-memory)" /><text class="sub" x="164" y="158">write</text>
+  <rect class="box dash" x="8" y="188" width="324" height="74" rx="6" />
+  {kinds.map(([k, n, x]) => (
+    <>
+      <rect class="box" x={x} y="200" width="96" height="50" rx="5" />
+      <text class="mid" x={x + 48} y="221">{k}</text><text class="sub mid" x={x + 48} y="239">{n}</text>
+    </>
+  ))}
+  <text class="strong" x="8" y="281">Long-term store</text><text class="sub end" x="332" y="281">any thread</text>
+</Figure>

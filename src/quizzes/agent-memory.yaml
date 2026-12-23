@@ -3,7 +3,7 @@
   prompt: A support agent resumes a conversation correctly after its process restarts. In a brand new conversation, it has no idea who the customer is. What is missing?
   options:
     - {text: "A larger context window", why: "Nothing was carried into the new conversation, so there is nothing for a larger window to hold."}
-    - {text: "Long-term memory shared across threads", correct: true, why: "Resuming a thread is short-term memory, and it works here. Remembering a customer across conversations needs a store that isn't tied to one thread."}
+    - {text: "Memory shared across threads", correct: true, why: "Resuming a thread is short-term memory, and it works here. Remembering a customer across conversations needs a store that isn't tied to one thread."}
     - {text: "A persistent checkpointer", why: "It already has one. That's why the original conversation survived the restart."}
     - {text: "Summaries of older messages", why: "Summaries help one conversation fit in the window. They don't move anything into a different conversation."}
   source: lg-persistence
@@ -45,21 +45,21 @@
   source: lc-memory
 - id: mem-r1
   part: retrieval
-  prompt: Your agent ranks memories by embedding similarity alone. It keeps using a customer's old address, even though the new one is also stored. Which change to the ranking would help most?
+  prompt: Your agent ranks memories by embedding similarity alone. It keeps using a customer's old address, even though the new one is also stored. The agent looks up both often. Which change to the ranking would help most?
   options:
     - {text: "Add an importance score", why: "Both addresses would score about the same on importance."}
-    - {text: "Add a recency score", correct: true, why: "The two memories are almost equally similar to the query, so age is what separates them. Replacing the old address when the new one is written is better still."}
-    - {text: "Return more results", why: "Both addresses would reach the prompt, and the model would still have to guess."}
+    - {text: "Rank by when each was recorded", correct: true, why: "The two are almost equally similar to the query, so the date recorded is what separates them. Retiring the old address when the new one is written is better still."}
+    - {text: "Rank by when each was last retrieved", why: "The old address is retrieved all the time, so it would keep scoring high."}
     - {text: "Use a larger embedding model", why: "The two memories mean nearly the same thing, so better embeddings will still place them close together."}
   source: generative-agents
 - id: mem-f1
   part: final
-  prompt: In MemGPT, what happens to messages that are evicted when the queue is flushed?
+  prompt: A MemGPT-style agent has just flushed its queue. The user asks for the exact wording of an early message that was evicted. Can it answer?
   options:
-    - {text: "They are deleted once summarized", why: "The summary stays in context, but the originals are kept too."}
-    - {text: "They stay in recall storage", correct: true, why: "Eviction only removes them from the context window. The model can read them back with a function call."}
-    - {text: "They move into working context", why: "Working context is a small fixed block for key facts, and the model writes to it deliberately."}
-    - {text: "They are used for fine-tuning", why: "MemGPT manages what's in the prompt. It doesn't change the weights."}
+    - {text: "No, only the summary is left", why: "The summary stays in context, but the originals are kept too."}
+    - {text: "Yes, by fetching it from recall storage", correct: true, why: "Eviction only removes them from the context window. The model can read them back with a function call."}
+    - {text: "Yes, it's now in working context", why: "Working context is a small fixed block for key facts, and the model writes to it deliberately."}
+    - {text: "No, unless it was fine-tuned on the chat", why: "MemGPT manages what's in the prompt. It doesn't change the weights."}
   source: memgpt
 - id: mem-f2
   part: final
@@ -72,12 +72,12 @@
   source: lg-persistence
 - id: mem-f3
   part: final
-  prompt: In the CoALA framework, which pair makes up an agent's procedural memory?
+  prompt: An agent can write to its own memory. Which kind of write is riskiest to allow without review?
   options:
-    - {text: "Its model weights and its code", correct: true, why: "The weights hold implicit skills and the code holds explicit ones."}
-    - {text: "Its goals and its recent inputs", why: "Both are active in the current task, which makes them working memory."}
-    - {text: "Its vector store and knowledge graph", why: "These are places to keep memories, most often facts, which are semantic."}
-    - {text: "Its past runs and their outcomes", why: "Records of past behavior are episodic memory."}
+    - {text: "A change to its own code or rules", correct: true, why: "This is procedural memory, and it changes how the agent behaves in every later task. The CoALA paper singles it out as the riskiest kind to write."}
+    - {text: "A note on its current goal", why: "That's working memory. It matters now, but it goes when the task ends."}
+    - {text: "A new fact about a customer", why: "A wrong fact does harm where it's used. Changed rules affect everything the agent does."}
+    - {text: "A record of how a task went", why: "A bad example can mislead, and it should be checked. But it only acts when it's retrieved."}
   source: coala
 - id: mem-f4
   part: final
@@ -99,10 +99,10 @@
   source: lc-memory
 - id: mem-p1
   part: production
-  prompt: A customer moved in March, but told your agent in June. In April, the agent shipped to the old address. An auditor asks if the agent ignored what it knew. What do you need to have stored?
+  prompt: A customer moved in March, but told your agent in June. In April, the agent shipped to the old address. An auditor asks if the agent ignored what it knew. What should each address record hold, so that this is a simple lookup?
   options:
     - {text: "The latest address and when it was last updated", why: "That shows the current state. It can't show what the agent believed in April."}
-    - {text: "When each address was true, and when you learned it", correct: true, why: "The move was valid from March but only known from June. With both dates, you can show that the agent acted on the best information it had."}
+    - {text: "When it was true, and when you learned it", correct: true, why: "The move was valid from March but only known from June. With both dates, you can show that the agent acted on the best information it had."}
     - {text: "Every version of the address, in order", why: "The order alone doesn't separate when the move happened from when you were told."}
     - {text: "The full transcript of every conversation", why: "The answer is in there somewhere, but you'd have to reconstruct both timelines by hand."}
   source: zep
