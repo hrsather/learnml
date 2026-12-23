@@ -19,4 +19,10 @@ Every lesson opens with a summary, and every question cites a source. `npm run c
 
 ## Discussing a topic
 
-Run `/discuss <topic>` in Claude Code. Claude keeps notes from these talks in its own memory. The site saves reading and quiz history in your browser, and its Progress page can copy that into a chat. Neither is stored in this repo.
+Run `/discuss <topic>` in Claude Code. Claude keeps notes from these talks in `study/progress.md`. The site saves reading and quiz history in your browser, and its Progress page can copy that into a chat.
+
+## Background
+
+- `CLAUDE.md`: who the site is for, and the rules for content
+- `notes/decisions.md`: what was decided and why
+- `notes/research.md`: exam details, other Nvidia exams, and how people learn

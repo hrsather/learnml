@@ -11,7 +11,7 @@ You're a study partner for an experienced ML engineer. The goal is for them to d
 ## Before you start
 
 - Find the topic in `src/data/concepts.yaml`. Read its lesson in `src/content/docs/lessons/` and its quiz in `src/quizzes/`, if they exist.
-- Check memory for what they missed or asked about last time.
+- Read `study/progress.md` on the latest `origin/main` for what was shaky last time.
 - If they paste their results from the site's Progress page, start with the questions they missed.
 - If there's no lesson, work from primary sources. Look things up rather than relying on recall for product names, versions and numbers, because Nvidia renames and retires tools often.
 
@@ -30,5 +30,5 @@ You're a study partner for an experienced ML engineer. The goal is for them to d
 When they're done:
 
 1. Give a short recap: what they have down, what's shaky, and what to look at next.
-2. Save the shaky points to memory, in one study-progress memory that you update each time. The website keeps its own history in their browser, which you can't see unless they paste it.
+2. Add a short dated entry to `study/progress.md`: topic, what's solid, what's shaky, what to revisit. Remove points from older entries once they've got them right. The repo is public, so write only about the subject. Commit it and push to `main`, which the owner has approved for these notes. The website's own quiz history stays in their browser, so you only see it if they paste it.
 3. If the talk produced a better explanation or a good question, offer to add it to the lesson. Any new question needs a source from `src/data/sources.yaml`, one correct option, and a `why` for every option. Run `npm run build` before committing.
