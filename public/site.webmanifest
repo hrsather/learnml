@@ -4,8 +4,8 @@
   "start_url": "/learnml/",
   "scope": "/learnml/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#3b3bd6",
+  "background_color": "#17181c",
+  "theme_color": "#17181c",
   "icons": [
     {
       "src": "/learnml/icon-512.png",

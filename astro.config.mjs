@@ -8,10 +8,14 @@ export default defineConfig({
     starlight({
       title: 'learnml',
       components: {
+        ThemeProvider: './src/components/Empty.astro',
+        ThemeSelect: './src/components/Empty.astro',
         PageTitle: './src/components/PageTitle.astro',
         MarkdownContent: './src/components/MarkdownContent.astro',
       },
+      expressiveCode: { themes: ['night-owl'] },
       head: [
+        { tag: 'meta', attrs: { name: 'theme-color', content: '#17181c' } },
         { tag: 'link', attrs: { rel: 'manifest', href: '/learnml/site.webmanifest' } },
         { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/learnml/icon-180.png' } },
       ],
