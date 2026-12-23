@@ -1,0 +1,33 @@
+# One entry per lesson, in suggested reading order.
+# `foundation`: background the exam assumes; it may map to no objective.
+# `legacy`: the exam names this tool but Nvidia has retired it, so teach old and new.
+- {id: transformers, title: Transformers and attention, foundation: true, objectives: [], covers: "How a transformer turns tokens into the next token"}
+- {id: tokens-and-context, title: "Tokens, context and KV cache", foundation: true, objectives: ["3.4", "7.4"], covers: "What a context window costs, and why long prompts are slow"}
+- {id: sampling-and-structure, title: Sampling and structured output, foundation: true, objectives: ["2.1", "2.3"], covers: "Temperature, top-p, constrained decoding"}
+- {id: embeddings, title: Embeddings, foundation: true, objectives: ["6.1"], covers: "What similarity means, and where it misleads"}
+- {id: adapting-llms, title: "Prompting, RAG or fine-tuning", foundation: true, objectives: ["2.1", "6.1"], covers: "Which one to reach for, and when to combine them"}
+- {id: agent-architectures, title: Agent architectures, objectives: ["1.8", "1.6"], covers: "The agent loop; reactive, deliberative and hybrid designs; when a workflow beats an agent"}
+- {id: reasoning-patterns, title: Reasoning patterns, objectives: ["1.2", "5.2"], covers: "Chain of thought, ReAct, reflection, task decomposition"}
+- {id: planning, title: Planning, objectives: ["5.3", "5.2", "1.6"], covers: "Plan-and-execute, replanning, search over plans"}
+- {id: agent-memory, title: Agent memory, objectives: ["1.4", "5.1", "5.4", "5.5"], covers: "Short-term and long-term memory, what to write, how to retrieve it"}
+- {id: stateful-orchestration, title: Stateful orchestration, objectives: ["1.6", "5.4"], covers: "Graphs, checkpoints, resuming, branching"}
+- {id: tool-use, title: Tools and function calling, objectives: ["2.3"], covers: "Tool schemas, tool selection, side effects"}
+- {id: agent-protocols, title: "Agent protocols: MCP and A2A", objectives: ["1.3", "2.3"], covers: "How agents reach tools and each other"}
+- {id: multi-agent, title: Multi-agent systems, objectives: ["1.5", "1.3", "4.1"], covers: "Supervisor, handoff and router patterns, and what they cost"}
+- {id: prompt-engineering, title: Prompts and prompt chains, objectives: ["2.1"], covers: "Dynamic prompts, chaining, output control"}
+- {id: rag, title: Retrieval pipelines, objectives: ["6.1", "6.5"], covers: "Chunking, hybrid search, reranking, agentic RAG"}
+- {id: vector-databases, title: Vector databases, objectives: ["6.2"], covers: "Index types, recall against latency, filtering"}
+- {id: knowledge-graphs, title: Knowledge graphs, objectives: ["1.7", "6.5"], covers: "Relational reasoning and graph-based retrieval"}
+- {id: data-pipelines, title: Data pipelines and quality, objectives: ["6.3", "6.4"], covers: "ETL, quality checks, augmentation"}
+- {id: agent-evaluation, title: Evaluating agents, objectives: ["3.1", "3.2", "3.5", "2.6", "8.3"], covers: "Task benchmarks, trajectory evals, LLM judges, regression tests"}
+- {id: feedback-and-tuning, title: Feedback and tuning, objectives: ["3.3", "3.4", "8.4", "10.2"], covers: "Data flywheels, structured feedback, accuracy against latency"}
+- {id: reliability, title: Failure handling, objectives: ["2.4"], covers: "Retries, backoff, circuit breakers, graceful degradation"}
+- {id: nvidia-inference, title: Nvidia inference stack, objectives: ["7.2", "7.4", "3.4"], covers: "NIM, Triton, TensorRT-LLM, batching"}
+- {id: multimodal, title: Multimodal agents, objectives: ["2.2", "7.5"], covers: "Vision, audio and text pipelines on Nvidia hardware"}
+- {id: scaling, title: Scaling and cost, objectives: ["4.1", "4.3", "4.4", "4.5"], covers: "Kubernetes, load balancing, profiling, high availability"}
+- {id: mlops, title: MLOps for agents, objectives: ["4.2", "8.4"], covers: "CI/CD, versioning, governance"}
+- {id: observability, title: Observability, objectives: ["8.1", "8.2", "8.5"], covers: "Traces, reliability metrics, root cause analysis"}
+- {id: guardrails, title: NeMo Guardrails, objectives: ["7.1", "9.2", "9.3", "9.4"], covers: "Rail types, layered safety, escalation"}
+- {id: security-compliance, title: Security and compliance, objectives: ["9.1", "9.5"], covers: "Audit trails, licensing, regulation"}
+- {id: human-oversight, title: Human oversight and UX, objectives: ["1.1", "2.5", "10.1", "10.3", "10.4"], covers: "Approval points, streaming interfaces, traceable decisions"}
+- {id: nemo-agent-toolkit, title: NeMo Agent Toolkit, objectives: ["7.3"], legacy: true, covers: "What it did, its older names, and its replacements"}

@@ -1,0 +1,63 @@
+- id: tf-w1
+  part: warmup
+  prompt: A decoder-only LLM writes a 200-token answer. How does it produce those tokens?
+  options:
+    - {text: "All at once, in a single pass", why: "It can read the prompt in parallel, but each new token depends on the ones before it."}
+    - {text: "One at a time, feeding each one back in", correct: true, why: "This is autoregressive generation. It's why long answers take longer than short ones."}
+    - {text: "As a rough draft, then edited in place", why: "A standard LLM never goes back to change a token it has already produced."}
+    - {text: "One sentence at a time", why: "The model works in tokens and has no built-in notion of a sentence."}
+  source: nv-inference
+- id: tf-w2
+  part: warmup
+  prompt: In attention, what decides how much token A draws from token B?
+  options:
+    - {text: "The distance between them", why: "Position can influence the score, but there's no fixed rule that nearer tokens count more."}
+    - {text: "A's query compared with B's key", correct: true, why: "Their dot product is the score. After softmax, it becomes the weight on B's value."}
+    - {text: "A's value compared with B's value", why: "Values are what gets passed along. They play no part in the scoring."}
+    - {text: "How often they appeared together in training", why: "Training shapes the weights, but the score is computed fresh for each input."}
+  source: attention
+- id: tf-a1
+  part: attention
+  prompt: You remove the causal mask while training a next-token predictor. The loss drops to almost nothing, but the model generates garbage. Why?
+  options:
+    - {text: "The softmax becomes saturated", why: "That's the problem that scaling by √d addresses. The mask does something else."}
+    - {text: "Each position can see the token it should predict", correct: true, why: "The model learns to copy the answer from the future. At generation time there's no future to copy from."}
+    - {text: "The attention heads all become identical", why: "The mask has no effect on whether heads differ from each other."}
+    - {text: "The model loses track of word order", why: "Order comes from positional information, which is still there."}
+  source: attention
+- id: tf-b1
+  part: block
+  prompt: Which part of a transformer block moves information between tokens?
+  options:
+    - {text: "The feed-forward network", why: "It processes each position separately, using the same weights for all of them."}
+    - {text: "The attention layer", correct: true, why: "It's the only step where one position reads from another."}
+    - {text: "The residual connection", why: "It carries each position's own vector forward unchanged."}
+    - {text: "The layer normalization", why: "It rescales each position's own vector."}
+  source: attention
+- id: tf-f1
+  part: final
+  prompt: Why are attention scores divided by √d before the softmax?
+  options:
+    - {text: "To make the weights add up to 1", why: "Softmax already guarantees that, whatever the scale."}
+    - {text: "To stop large scores from flattening the gradients", correct: true, why: "Dot products grow with dimension. Large ones push softmax to where its gradients are tiny, and training stalls."}
+    - {text: "To reduce the memory attention needs", why: "Scaling changes the numbers, not the size of the matrices."}
+    - {text: "To give nearby tokens more weight", why: "The same divisor applies to every score, whatever the distance."}
+  source: attention
+- id: tf-f2
+  part: final
+  prompt: You double the length of a prompt. Roughly what happens to the number of attention scores?
+  options:
+    - {text: "It stays the same", why: "Every token gets compared with others, so more tokens means more scores."}
+    - {text: "It doubles", why: "There are twice as many queries, but each one also has twice as many keys to look at."}
+    - {text: "It quadruples", correct: true, why: "Scores grow with the square of the length, because it's queries times keys."}
+    - {text: "It grows exponentially", why: "The growth is quadratic. That's steep, but far slower than exponential."}
+  source: attention
+- id: tf-f3
+  part: final
+  prompt: What do multiple attention heads give you that one large head doesn't?
+  options:
+    - {text: "Several relationships tracked at once", correct: true, why: "Each head has its own projections, so each can focus on something different. A single head averages them together."}
+    - {text: "A longer maximum context", why: "Context length doesn't depend on the number of heads."}
+    - {text: "Generation of several tokens per step", why: "Heads work side by side within a step, but each step still yields one token."}
+    - {text: "Information about word order", why: "Heads are as blind to order as a single head is. That comes from positional information."}
+  source: attention

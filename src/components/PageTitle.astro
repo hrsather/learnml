@@ -1,0 +1,19 @@
+---
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+const { summary, minutes, objectives } = Astro.locals.starlightRoute.entry.data;
+---
+
+<Default />
+{summary && (
+  <section class="summary" aria-label="Summary">
+    <p class="meta">{minutes} min read{objectives?.length ? ` · Exam objectives ${objectives.join(', ')}` : ' · Background'}</p>
+    <ul>{summary.map((s) => <li>{s}</li>)}</ul>
+  </section>
+)}
+
+<style>
+  .summary { margin-top: 1.25rem; padding: 1rem 1.25rem; border-radius: 0.5rem; background: var(--sl-color-gray-6); }
+  .meta { margin: 0 0 0.5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
+  ul { margin: 0; padding-inline-start: 1.1rem; }
+  li + li { margin-top: 0.4rem; }
+</style>

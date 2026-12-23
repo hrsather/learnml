@@ -1,0 +1,15 @@
+---
+import { questions } from '../data';
+import Question from './Question.astro';
+interface Props { lesson: string; part: string }
+const { lesson, part } = Astro.props;
+const picked = questions.filter((q) => q.lesson === lesson && q.part === part);
+if (!picked.length) throw new Error(`No questions for ${lesson}/${part}`);
+---
+
+<div class="quiz">{picked.map((q) => <Question q={q} />)}</div>
+
+<style>
+  .quiz { margin-block: 1.5rem; padding: 0.25rem 1.25rem; border: 1px solid var(--sl-color-gray-5); border-radius: 0.5rem; }
+  @media (max-width: 30rem) { .quiz { padding-inline: 0.9rem; } }
+</style>

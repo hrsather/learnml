@@ -1,0 +1,4 @@
+/* Reading first: slightly larger body text, and tables that scroll on a phone. */
+.sl-markdown-content { font-size: 1.0625rem; line-height: 1.7; }
+.sl-markdown-content table { display: block; overflow-x: auto; }
+.sidebar-content a.is-read::after { content: ' ✓'; }

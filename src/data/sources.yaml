@@ -1,0 +1,23 @@
+# `checked` is the date the page was last opened, not when it was published.
+- {id: exam-page, title: "NCP-AAI exam page", by: NVIDIA, url: "https://www.nvidia.com/en-us/learn/certification/agentic-ai-professional/", checked: "2026-12-23", note: "Trust these weights over the study guide's"}
+- {id: study-guide, title: "NCP-AAI study guide (PDF)", by: NVIDIA, url: "https://dam-cdn.nvd.orangelogic.com/AssetLink/64tei188l3tt132l265u1ipjoexdl1p5.pdf", checked: "2026-12-23", note: "September 2025. Some of its reading links are dead or now redirect elsewhere"}
+- {id: course-agentic, title: "Building Agentic AI Applications With LLMs", by: NVIDIA DLI, url: "https://learn.nvidia.com/courses/course-detail?course_id=course-v1:DLI+S-FX-41+V1", checked: "2026-12-23", note: "$90, 8 hours. The study guide recommends it for six of the ten domains"}
+- {id: nat-eol, title: "NeMo Agent Toolkit (archived docs)", by: NVIDIA, url: "https://archive.docs.nvidia.com/nemo/agent-toolkit/latest/index.html", checked: "2026-12-23", note: "End of life, but still named in objective 7.3"}
+- {id: coala, title: "Cognitive Architectures for Language Agents (CoALA)", by: "Sumers et al.", url: "https://arxiv.org/abs/2309.02427", checked: "2026-12-23"}
+- {id: memgpt, title: "MemGPT: Towards LLMs as Operating Systems", by: "Packer et al.", url: "https://arxiv.org/abs/2310.08560", checked: "2026-12-23"}
+- {id: generative-agents, title: "Generative Agents: Interactive Simulacra of Human Behavior", by: "Park et al.", url: "https://arxiv.org/abs/2304.03442", checked: "2026-12-23"}
+- {id: lost-middle, title: "Lost in the Middle: How Language Models Use Long Contexts", by: "Liu et al.", url: "https://arxiv.org/abs/2307.03172", checked: "2026-12-23"}
+- {id: lc-memory, title: "Memory overview", by: LangChain, url: "https://docs.langchain.com/oss/python/concepts/memory", checked: "2026-12-23"}
+- {id: lg-persistence, title: "LangGraph persistence", by: LangChain, url: "https://docs.langchain.com/oss/python/langgraph/persistence", checked: "2026-12-23"}
+- {id: ibm-memory, title: "What is AI agent memory?", by: IBM, url: "https://www.ibm.com/think/topics/ai-agent-memory", checked: "2026-12-23", note: "On the study guide's reading list"}
+- {id: context-engineering, title: "Effective context engineering for AI agents", by: Anthropic, url: "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents", checked: "2026-12-23"}
+- {id: attention, title: "Attention Is All You Need", by: "Vaswani et al.", url: "https://arxiv.org/abs/1706.03762", checked: "2026-12-23"}
+- {id: rope, title: "RoFormer: Enhanced Transformer with Rotary Position Embedding", by: "Su et al.", url: "https://arxiv.org/abs/2104.09864", checked: "2026-12-23"}
+- {id: gqa, title: "GQA: Training Generalized Multi-Query Transformer Models", by: "Ainslie et al.", url: "https://arxiv.org/abs/2305.13245", checked: "2026-12-23"}
+- {id: paged-attention, title: "Efficient Memory Management for LLM Serving with PagedAttention", by: "Kwon et al.", url: "https://arxiv.org/abs/2309.06180", checked: "2026-12-23"}
+- {id: nv-inference, title: "Mastering LLM Techniques: Inference Optimization", by: NVIDIA, url: "https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization/", checked: "2026-12-23", note: "On the study guide's reading list"}
+- {id: trt-kv, title: "TensorRT-LLM KV cache system", by: NVIDIA, url: "https://nvidia.github.io/TensorRT-LLM/features/kvcache.html", checked: "2026-12-23"}
+- {id: nucleus, title: "The Curious Case of Neural Text Degeneration", by: "Holtzman et al.", url: "https://arxiv.org/abs/1904.09751", checked: "2026-12-23"}
+- {id: guided-generation, title: "Efficient Guided Generation for Large Language Models", by: "Willard and Louf", url: "https://arxiv.org/abs/2307.09702", checked: "2026-12-23"}
+- {id: speak-freely, title: "Let Me Speak Freely? Format Restrictions and LLM Performance", by: "Tam et al.", url: "https://arxiv.org/abs/2408.02442", checked: "2026-12-23"}
+- {id: nim-structured, title: "Structured generation with NIM (1.12)", by: NVIDIA, url: "https://archive.docs.nvidia.com/nim/large-language-models/1.12.0/structured-generation.html", checked: "2026-12-23", note: "Archived version. Check the current docs before building on it"}

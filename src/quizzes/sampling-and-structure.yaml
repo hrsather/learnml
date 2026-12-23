@@ -1,0 +1,63 @@
+- id: ss-w1
+  part: warmup
+  prompt: What does lowering the temperature do?
+  options:
+    - {text: "Makes likely tokens even more likely", correct: true, why: "It sharpens the distribution, so the output gets more predictable. That isn't the same as more accurate."}
+    - {text: "Removes unlikely tokens from the running", why: "That's top-k or top-p. Temperature only reshapes the probabilities."}
+    - {text: "Makes the model reason more carefully", why: "The model's computation is the same. Only the choice at the end changes."}
+    - {text: "Shortens the answer", why: "Length can shift as a side effect, but temperature doesn't control it."}
+  source: nucleus
+- id: ss-w2
+  part: warmup
+  prompt: Your agent must return JSON that matches a schema every time. Which approach guarantees the format?
+  options:
+    - {text: "Asking for JSON in the prompt", why: "This often works, but nothing stops the model from adding a stray sentence."}
+    - {text: "Setting the temperature to 0", why: "The most likely token can still be one that breaks the format."}
+    - {text: "Constrained decoding", correct: true, why: "Tokens that would break the format are blocked at each step, so they can't be produced."}
+    - {text: "Including several examples", why: "Examples raise the odds of a good format, but they don't guarantee it."}
+  source: guided-generation
+- id: ss-s1
+  part: sampling
+  prompt: "The next-token probabilities are 0.5, 0.3, 0.1, 0.06 and 0.04. With top-p set to 0.75, how many tokens can be picked?"
+  options:
+    - {text: "One", why: "The first token covers only 0.5, which is short of 0.75."}
+    - {text: "Two", correct: true, why: "0.5 + 0.3 = 0.8 is the smallest set that reaches 0.75. Those two are then rescaled to add up to 1."}
+    - {text: "Three", why: "The first two already reach 0.75, so the third is cut."}
+    - {text: "All five", why: "That would be plain sampling, or top-p set to 1."}
+  source: nucleus
+- id: ss-c1
+  part: structure
+  prompt: With constrained decoding on, an agent returns valid JSON with a customer ID that doesn't exist. What went wrong?
+  options:
+    - {text: "The schema was applied after generation", why: "The JSON is valid, so the constraint did its job. The problem is what's inside."}
+    - {text: "Nothing, since constraints only cover the format", correct: true, why: "The ID has the right type and shape. You still have to check it against real data."}
+    - {text: "The temperature was too high", why: "Even at a low temperature, the model can confidently produce an ID that isn't real."}
+    - {text: "The schema was too strict", why: "A looser schema would let more bad values through."}
+  source: guided-generation
+- id: ss-f1
+  part: final
+  prompt: How does top-p differ from top-k?
+  options:
+    - {text: "Top-p adapts how many tokens it keeps", correct: true, why: "When the model is sure, few tokens are kept. When it isn't, more are. Top-k always keeps the same number."}
+    - {text: "Top-p always keeps more tokens", why: "When one token is very likely, top-p may keep only that one."}
+    - {text: "Top-p works without probabilities", why: "It's defined by adding probabilities up until they reach p."}
+    - {text: "Top-p only applies at temperature 0", why: "At temperature 0 the top token is always picked, so top-p has nothing to do."}
+  source: nucleus
+- id: ss-f2
+  part: final
+  prompt: "After you switch on strict JSON output, an agent gets worse at multi-step math. What's a good first thing to try?"
+  options:
+    - {text: "Let it reason in plain text, then convert to JSON", correct: true, why: "This separates thinking from formatting. In the study, stricter formats generally hurt reasoning more."}
+    - {text: "Raise the temperature for more variety", why: "The problem is the format getting in the way of reasoning, not a lack of variety."}
+    - {text: "Make the schema stricter", why: "Stricter formats were linked to larger drops in reasoning."}
+    - {text: "Remove the schema and parse the text", why: "You'd get the reasoning back but lose reliable output, and you can have both."}
+  source: speak-freely
+- id: ss-f3
+  part: final
+  prompt: At each step, how does constrained decoding enforce a format?
+  options:
+    - {text: "It retries until the output parses", why: "That's validate and retry, which happens after generation."}
+    - {text: "It blocks tokens the format doesn't allow", correct: true, why: "A mask rules out invalid tokens before one is picked, based on what has been written so far."}
+    - {text: "It adds the schema to the system prompt", why: "That's only a request, and the model can ignore it."}
+    - {text: "It fine-tunes the model on the schema", why: "The weights don't change, so it works with any schema right away."}
+  source: guided-generation

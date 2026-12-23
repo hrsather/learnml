@@ -1,0 +1,16 @@
+{
+  "name": "learnml",
+  "short_name": "learnml",
+  "start_url": "/learnml/",
+  "scope": "/learnml/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#3b3bd6",
+  "icons": [
+    {
+      "src": "/learnml/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+- id: mem-w1
+  part: warmup
+  prompt: A support agent resumes a conversation correctly after its process restarts. In a brand new conversation, it has no idea who the customer is. What is missing?
+  options:
+    - {text: "A larger context window", why: "Nothing was carried into the new conversation, so there is nothing for a larger window to hold."}
+    - {text: "Long-term memory shared across threads", correct: true, why: "Resuming a thread is short-term memory, and it works here. Remembering a customer across conversations needs a store that isn't tied to one thread."}
+    - {text: "A persistent checkpointer", why: "It already has one. That's why the original conversation survived the restart."}
+    - {text: "Summaries of older messages", why: "Summaries help one conversation fit in the window. They don't move anything into a different conversation."}
+  source: lg-persistence
+- id: mem-w2
+  part: warmup
+  prompt: An agent stores a record of how it handled each past ticket, then pulls up similar ones as worked examples. Which kind of memory is this?
+  options:
+    - {text: "Semantic", why: "Semantic memory holds facts. The similarity search may be semantic, but that describes the lookup, not the memory."}
+    - {text: "Procedural", why: "Procedural memory is the rules the agent follows, such as its prompt and code."}
+    - {text: "Episodic", correct: true, why: "These are records of past experiences. Replaying them as few-shot examples is a common use."}
+    - {text: "Working", why: "Working memory is what's active right now. These records outlive the task that made them."}
+  source: lc-memory
+- id: mem-s1
+  part: short-term
+  prompt: A coding agent's context is nearly full, mostly with raw output from tools it called long ago. What's the lightest fix to try first?
+  options:
+    - {text: "Clear the old tool results", correct: true, why: "Raw results deep in the history are rarely needed again, so this frees a lot of space at low risk."}
+    - {text: "Summarize the whole conversation", why: "This works, but it risks dropping a detail that matters later. Try the lower-risk option first."}
+    - {text: "Drop the oldest messages", why: "The oldest messages often hold the goal and constraints, and here they aren't what's using the space."}
+    - {text: "Move to a larger context window", why: "That delays the problem, costs more, and leaves the model reading through stale output."}
+  source: context-engineering
+- id: mem-k1
+  part: kinds
+  prompt: You store user details in one JSON profile. As it grows, updates start dropping older fields. Which change targets the cause?
+  options:
+    - {text: "Embed the profile for search", why: "Search helps you find memories. The loss here happens when the profile is rewritten."}
+    - {text: "Store separate small memories", correct: true, why: "Adding a new item is easier for a model than rewriting a large document without losing anything. The cost is harder search, updates and deletes."}
+    - {text: "Update it in the background", why: "This moves the same error-prone rewrite to another time."}
+    - {text: "Save it with a checkpointer", why: "Checkpoints save the state of one thread. They would faithfully save the damaged profile."}
+  source: lc-memory
+- id: mem-wr1
+  part: writing
+  prompt: A voice agent has a tight latency budget. Its memories only matter in the customer's next call. Where should it write them?
+  options:
+    - {text: "In the hot path, before each reply", why: "This makes memories available right away, which isn't needed here, and the caller pays for it in latency."}
+    - {text: "In a background job after the call", correct: true, why: "It adds no latency to the call, and nothing needs the memories until next time."}
+    - {text: "In the system prompt during the call", why: "The prompt is where memories get used. They still need to be written somewhere that lasts."}
+    - {text: "In the thread's checkpoints only", why: "Checkpoints belong to one thread. The next call would be a new one."}
+  source: lc-memory
+- id: mem-r1
+  part: retrieval
+  prompt: Your agent ranks memories by embedding similarity alone. It keeps using a customer's old address, even though the new one is also stored. Which change to the ranking would help most?
+  options:
+    - {text: "Add an importance score", why: "Both addresses would score about the same on importance."}
+    - {text: "Add a recency score", correct: true, why: "The two memories are almost equally similar to the query, so age is what separates them. Replacing the old address when the new one is written is better still."}
+    - {text: "Return more results", why: "Both addresses would reach the prompt, and the model would still have to guess."}
+    - {text: "Use a larger embedding model", why: "The two memories mean nearly the same thing, so better embeddings will still place them close together."}
+  source: generative-agents
+- id: mem-f1
+  part: final
+  prompt: In MemGPT, what happens to messages that are evicted when the queue is flushed?
+  options:
+    - {text: "They are deleted once summarized", why: "The summary stays in context, but the originals are kept too."}
+    - {text: "They stay in recall storage", correct: true, why: "Eviction only removes them from the context window. The model can read them back with a function call."}
+    - {text: "They move into working context", why: "Working context is a small fixed block for key facts, and the model writes to it deliberately."}
+    - {text: "They are used for fine-tuning", why: "MemGPT manages what's in the prompt. It doesn't change the weights."}
+  source: memgpt
+- id: mem-f2
+  part: final
+  prompt: An agent must pause for human approval, then continue from the same step two days later, after a deployment has restarted the service. What does it need?
+  options:
+    - {text: "An in-memory checkpointer", why: "It supports pausing, but it keeps checkpoints in RAM, so the restart wipes them."}
+    - {text: "A checkpointer backed by a database", correct: true, why: "The thread's state has to survive the restart so the run can continue from the same point."}
+    - {text: "A long-term store of user facts", why: "Stores hold knowledge shared across threads. They don't record which step a run had reached."}
+    - {text: "A summary of the conversation", why: "A summary shortens the history. It can't restore the exact state of the run."}
+  source: lg-persistence
+- id: mem-f3
+  part: final
+  prompt: In the CoALA framework, which pair makes up an agent's procedural memory?
+  options:
+    - {text: "Its model weights and its code", correct: true, why: "The weights hold implicit skills and the code holds explicit ones."}
+    - {text: "Its goals and its recent inputs", why: "Both are active in the current task, which makes them working memory."}
+    - {text: "Its vector store and knowledge graph", why: "These are places to keep memories, most often facts, which are semantic."}
+    - {text: "Its past runs and their outcomes", why: "Records of past behavior are episodic memory."}
+  source: coala
+- id: mem-f4
+  part: final
+  prompt: You put 20 retrieved memories in the prompt, and the model misses a key fact in the tenth. What does "Lost in the Middle" suggest?
+  options:
+    - {text: "Retrieve more, for redundancy", why: "A longer context gives the model more to read past, and the fact could still sit in the middle."}
+    - {text: "Send fewer, with the best at the edges", correct: true, why: "The models tested did best when the relevant text was at the start or end, and worst when it was in the middle."}
+    - {text: "Sort them from oldest to newest", why: "That may help with timelines, but the key fact could still land in the middle."}
+    - {text: "Repeat the question after each one", why: "The paper's finding is about where the relevant text sits. This makes the prompt longer without moving it."}
+  source: lost-middle
+- id: mem-f5
+  part: final
+  prompt: An agent reviews user feedback every week and rewrites its own system prompt. Which kind of memory is it updating?
+  options:
+    - {text: "Episodic", why: "The feedback may be stored as episodes, but what's being changed is the agent's instructions."}
+    - {text: "Semantic", why: "Semantic memory holds facts about the world or the user, not rules for how to act."}
+    - {text: "Procedural", correct: true, why: "The prompt is part of how the agent behaves. Rewriting it from feedback is often called reflection or meta-prompting."}
+    - {text: "Short-term", why: "The new prompt applies to every future conversation, so it isn't tied to one thread."}
+  source: lc-memory

@@ -1,0 +1,35 @@
+---
+import { questions } from '../data';
+import Question from './Question.astro';
+---
+
+<div id="mixed">
+  {questions.map((q) => <Question q={q} showLesson hidden />)}
+  <button type="button" id="again">New set</button>
+</div>
+
+<style>
+  #again { margin-top: 1rem; padding: 0.6rem 1.2rem; min-height: 2.75rem; font: inherit; font-weight: 600; cursor: pointer;
+    color: var(--sl-color-text-invert); background: var(--sl-color-text-accent); border: 0; border-radius: 0.5rem; }
+</style>
+
+<script>
+  import { load } from '../progress';
+  const SIZE = 10;
+  const root = document.getElementById('mixed')!;
+  const again = document.getElementById('again')!;
+  const all = [...root.querySelectorAll<HTMLElement>('[data-question]')];
+  for (let i = all.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [all[i], all[j]] = [all[j], all[i]];
+  }
+  // Missed questions first, then new ones, then those already answered correctly.
+  const { answers } = load();
+  const rank = (q: HTMLElement) => { const a = answers[q.dataset.question!]; return !a ? 1 : a.ok ? 2 : 0; };
+  all.sort((a, b) => rank(a) - rank(b));
+  for (const q of all.slice(0, SIZE)) {
+    q.hidden = false;
+    root.insertBefore(q, again);
+  }
+  again.addEventListener('click', () => { scrollTo(0, 0); location.reload(); });
+</script>

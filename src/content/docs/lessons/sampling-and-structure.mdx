@@ -1,0 +1,89 @@
+---
+title: Sampling and structured output
+description: How the next token gets picked, and how to get output your code can rely on.
+sidebar: { order: 3 }
+minutes: 7
+objectives: ["2.1", "2.3"]
+sources: [nucleus, guided-generation, speak-freely, nim-structured]
+summary:
+  - The model outputs probabilities, and sampling settings decide which token gets picked.
+  - Temperature reshapes the probabilities. Top-k and top-p cut off unlikely tokens.
+  - Constrained decoding guarantees the format of the output, but not that the content is true.
+  - Strict formats can hurt reasoning, so let the model think first and format second.
+---
+import Quiz from '../../../components/Quiz.astro';
+import Sources from '../../../components/Sources.astro';
+
+<Quiz lesson="sampling-and-structure" part="warmup" />
+
+## Picking a token
+
+At each step, the model gives every token in its vocabulary a score. Softmax turns the scores into probabilities, and then something has to choose.
+
+- **Greedy** always takes the most likely token.
+- **Temperature** divides the scores before the softmax. Below 1, likely tokens gain ground. Above 1, the field evens out.
+- **Top-k** keeps the *k* most likely tokens and drops the rest.
+- **Top-p**, or nucleus sampling, keeps the smallest set of tokens whose probabilities add up to at least *p*.
+
+Take next-token probabilities of 0.5, 0.3, 0.1, 0.06 and 0.04. With top-p at 0.75, the first two add up to 0.8, so only they survive. They're rescaled to 0.625 and 0.375, and one is drawn.
+
+The cutoffs exist because of the **long tail**. Thousands of tokens each have a tiny probability, but together they add up. Sample without a cutoff and you'll sooner or later draw a strange one, and the text drifts from there.
+
+<details>
+<summary>Go deeper: why not always take the most likely text?</summary>
+
+The paper behind top-p found that aiming for the most probable text produces bland, repetitive output, sometimes stuck in a loop. Human writing isn't like that. It regularly uses words that aren't the most likely choice.
+
+Those experiments used GPT-2 on open-ended writing. Newer models loop less, and tasks with one right answer suit greedy or low-temperature settings much better. The lesson that lasts is that *most probable* and *best* aren't the same thing.
+
+</details>
+
+### What to use in an agent
+
+| Task | Setting |
+|---|---|
+| Calling tools, extracting data, routing | Low temperature |
+| Brainstorming, varied drafts | Higher temperature, with top-p |
+| Several attempts to compare or vote on | Higher temperature, or every attempt comes out alike |
+
+These are starting points, so check them against your own evals. Change temperature or top-p, not both at once, or you won't know which one made the difference.
+
+<Quiz lesson="sampling-and-structure" part="sampling" />
+
+## Structured output
+
+Agents pass model output to code, and code needs a predictable format. There are three ways to get one, from weakest to strongest:
+
+1. **Ask for it** in the prompt, with an example. It's simple, and it fails some of the time.
+2. **Validate and retry.** Parse the output, and send any error back to the model. It works with any model, but each retry costs time and tokens.
+3. **Constrained decoding.** At each step, block every token that would break the format. Invalid output can't be produced.
+
+Nvidia's NIM supports the third. Its docs describe constraining output with a JSON schema, a regular expression, a grammar or a fixed list of choices.
+
+<details>
+<summary>Go deeper: how the blocking stays fast</summary>
+
+Checking the whole vocabulary against the format at every step would be slow. The approach behind the Outlines library turns the format, such as a regular expression, into a **finite-state machine**. It then works out ahead of time which tokens are allowed from each state.
+
+During generation, the server only tracks the current state and looks up its allowed tokens. Everything else gets a probability of zero. JSON can be nested to any depth, which takes a grammar rather than a plain state machine, but the idea is the same.
+
+</details>
+
+### What it doesn't give you
+
+**Valid isn't the same as correct.** A schema can require a customer ID, and the model can invent one that fits. Check values against real data before acting on them.
+
+**Strict formats can get in the way of thinking.** One study found that models got worse at reasoning tasks under format restrictions, and that stricter formats generally hurt more. Two ways around it:
+
+- Let the model answer in plain text, then convert the answer in a second step.
+- Put a `reasoning` field *before* the `answer` field in your schema. Tokens are written in order, so an answer that comes first can't benefit from reasoning that comes after it.
+
+<Quiz lesson="sampling-and-structure" part="structure" />
+
+## Final quiz
+
+<Quiz lesson="sampling-and-structure" part="final" />
+
+## Sources
+
+<Sources ids={frontmatter.sources} />

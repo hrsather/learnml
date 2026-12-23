@@ -1,0 +1,92 @@
+---
+import { getCollection } from 'astro:content';
+import { concepts, questions, link } from '../data';
+const published = new Set((await getCollection('docs')).map((d) => d.id));
+const lessons = concepts.filter((c) => published.has(`lessons/${c.id}`)).map((c) => ({
+  id: c.id, title: c.title, url: link(`/lessons/${c.id}/`),
+  questions: questions.filter((q) => q.lesson === c.id).map((q) => ({ id: q.id, prompt: q.prompt })),
+}));
+---
+
+<div id="progress" data-lessons={JSON.stringify(lessons)}>
+  <table>
+    <thead><tr><th>Lesson</th><th>Read</th><th>Quiz</th></tr></thead>
+    <tbody>
+      {lessons.map((l) => (
+        <tr data-id={l.id}><td><a href={l.url}>{l.title}</a></td><td data-read>–</td><td data-score>–</td></tr>
+      ))}
+    </tbody>
+  </table>
+  <p>Quiz scores use your latest answer to each question.</p>
+  <h2>Copy or restore</h2>
+  <p>Copying gives you a backup. You can also paste it into <code>/discuss</code> so Claude knows what you missed.</p>
+  <p><button type="button" id="copy">Copy my results</button></p>
+  <label for="backup">To restore, paste a copy here. It replaces what's saved in this browser.</label>
+  <textarea id="backup" rows="4"></textarea>
+  <p><button type="button" id="restore">Restore</button></p>
+  <p id="status" role="status"></p>
+</div>
+
+<style>
+  button { padding: 0.6rem 1.2rem; min-height: 2.75rem; font: inherit; font-weight: 600; cursor: pointer;
+    color: var(--sl-color-white); background: transparent; border: 1px solid var(--sl-color-gray-3); border-radius: 0.5rem; }
+  label { display: block; }
+  textarea { width: 100%; margin-top: 0.5rem; padding: 0.6rem; font-family: var(--__sl-font-mono, monospace); font-size: 1rem;
+    color: var(--sl-color-white); background: transparent; border: 1px solid var(--sl-color-gray-4); border-radius: 0.5rem; }
+</style>
+
+<script>
+  import { load, save, parseProgress } from '../progress';
+  interface Lesson { id: string; title: string; questions: { id: string; prompt: string }[] }
+
+  const root = document.getElementById('progress')!;
+  const lessons: Lesson[] = JSON.parse(root.dataset.lessons!);
+  const backup = document.getElementById('backup') as HTMLTextAreaElement;
+  const say = (text: string) => { document.getElementById('status')!.textContent = text; };
+
+  function score(l: Lesson) {
+    const { answers } = load();
+    const done = l.questions.filter((q) => answers[q.id]);
+    return { done: done.length, right: done.filter((q) => answers[q.id].ok).length, missed: done.filter((q) => !answers[q.id].ok) };
+  }
+
+  function show() {
+    const { read } = load();
+    for (const l of lessons) {
+      const row = root.querySelector(`[data-id="${l.id}"]`)!;
+      const s = score(l);
+      row.querySelector('[data-read]')!.textContent = read[l.id] ?? '–';
+      row.querySelector('[data-score]')!.textContent = s.done ? `${s.right} of ${s.done} right` : '–';
+    }
+  }
+
+  function report() {
+    const p = load();
+    const lines = lessons.flatMap((l) => {
+      const s = score(l);
+      return [`${l.title}: ${p.read[l.id] ? 'read' : 'not marked read'}, ${s.right} of ${s.done} right`, ...s.missed.map((q) => `  Missed ${q.id}: ${q.prompt}`)];
+    });
+    return `${lines.join('\n')}\n\nlearnml-backup: ${JSON.stringify(p)}`;
+  }
+
+  document.getElementById('copy')!.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(report());
+      say('Copied.');
+    } catch {
+      backup.value = report();
+      backup.select();
+      say("Couldn't copy automatically, so your results are in the box above. Copy them from there.");
+    }
+  });
+
+  document.getElementById('restore')!.addEventListener('click', () => {
+    const p = parseProgress(backup.value.split('learnml-backup:').pop()!.trim());
+    if (!p) return say("That doesn't look like a copy from this page, so nothing was changed.");
+    if (!save(p)) return say("This browser isn't letting the site save anything. Private browsing can cause that.");
+    show();
+    say('Restored.');
+  });
+
+  show();
+</script>

@@ -1,0 +1,66 @@
+---
+import { sourceById, link, concepts, type Question } from '../data';
+interface Props { q: Question; showLesson?: boolean; hidden?: boolean }
+const { q, showLesson, hidden } = Astro.props;
+const src = sourceById.get(q.source)!;
+const lesson = concepts.find((c) => c.id === q.lesson);
+---
+
+<fieldset class="q not-content" data-question={q.id} hidden={hidden}>
+  <legend>{q.prompt}</legend>
+  <div class="options">
+    {q.options.map((o) => (
+      <div class="option" data-correct={o.correct ? 'true' : 'false'}>
+        <button type="button">{o.text}</button>
+        <p class="why" hidden><strong>{o.correct ? 'Correct.' : 'Not this one.'}</strong> {o.why}</p>
+      </div>
+    ))}
+  </div>
+  <p class="after" hidden>
+    {showLesson && <><a href={link(`/lessons/${q.lesson}/`)}>Lesson: {lesson?.title}</a> · </>}
+    <a href={src.url}>Source: {src.title}</a>
+  </p>
+</fieldset>
+
+<style>
+  .q { margin: 1.25rem 0; padding: 0; border: 0; min-width: 0; }
+  .q[hidden] { display: none; }
+  legend { padding: 0; margin-bottom: 0.75rem; font-weight: 600; color: var(--sl-color-white); line-height: 1.5; }
+  .options { display: grid; gap: 0.5rem; }
+  button { width: 100%; min-height: 2.75rem; padding: 0.6rem 0.9rem; text-align: start; font: inherit; line-height: 1.4;
+    color: var(--sl-color-white); background: transparent; border: 1px solid var(--sl-color-gray-4); border-radius: 0.5rem; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--sl-color-text-accent); }
+  button:focus-visible { outline: 2px solid var(--sl-color-text-accent); outline-offset: 2px; }
+  button:disabled { cursor: default; color: var(--sl-color-gray-2); }
+  .option.answer button { border: 2px solid var(--sl-color-green); color: var(--sl-color-white); }
+  .option.miss button { border: 2px solid var(--sl-color-red); color: var(--sl-color-white); }
+  .why { margin: 0.35rem 0 0.5rem; padding-inline-start: 0.9rem; font-size: var(--sl-text-sm); line-height: 1.5; }
+  .after { margin: 0.75rem 0 0; font-size: var(--sl-text-sm); }
+</style>
+
+<script>
+  import { recordAnswer } from '../progress';
+  for (const q of document.querySelectorAll<HTMLElement>('[data-question]')) {
+    const box = q.querySelector('.options')!;
+    // Shuffle so the position of the right answer carries no signal.
+    const options = [...box.querySelectorAll<HTMLElement>('.option')];
+    for (let i = options.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [options[i], options[j]] = [options[j], options[i]];
+    }
+    box.append(...options);
+
+    for (const picked of options) {
+      picked.querySelector('button')!.addEventListener('click', () => {
+        for (const o of options) {
+          o.querySelector('button')!.disabled = true;
+          o.querySelector<HTMLElement>('.why')!.hidden = false;
+          if (o.dataset.correct === 'true') o.classList.add('answer');
+        }
+        recordAnswer(q.dataset.question!, picked.dataset.correct === 'true');
+        if (picked.dataset.correct !== 'true') picked.classList.add('miss');
+        q.querySelector<HTMLElement>('.after')!.hidden = false;
+      });
+    }
+  }
+</script>

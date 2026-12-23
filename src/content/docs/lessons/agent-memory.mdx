@@ -1,0 +1,155 @@
+---
+title: Agent memory
+description: Short-term and long-term memory for agents, what to write, and how to retrieve it.
+sidebar: { order: 9 }
+minutes: 10
+objectives: ["1.4", "5.1", "5.4", "5.5"]
+sources: [coala, memgpt, generative-agents, lost-middle, lc-memory, lg-persistence, ibm-memory, context-engineering]
+summary:
+  - An LLM keeps nothing between calls. Memory is whatever your system stores and puts back into the prompt.
+  - Short-term memory belongs to one conversation. The main problem is fitting it into the context window.
+  - Long-term memory is shared across conversations. It splits into facts (semantic), experiences (episodic) and rules (procedural).
+  - The design choices are what to write, when to write it, and how to rank what you retrieve.
+---
+import Quiz from '../../../components/Quiz.astro';
+import Sources from '../../../components/Sources.astro';
+
+Try these two before reading. Guessing wrong is fine, and it makes the answer easier to remember later.
+
+<Quiz lesson="agent-memory" part="warmup" />
+
+## Short-term memory
+
+Short-term memory is the state of one conversation, or **thread**: its messages, plus things like uploaded files and retrieved documents. Two separate problems hide inside it.
+
+**Surviving a restart.** The state has to be saved somewhere. In LangGraph, a **checkpointer** saves a thread's state as it runs, keyed by `thread_id`. That is also what makes pausing for human approval, recovering from faults and rewinding a run possible. The in-memory version loses everything when the process stops, so production needs one backed by a database.
+
+**Fitting in the context window.** A long history eventually overflows. It causes trouble well before that, because models get distracted by stale content while you pay for every token. The usual fixes, from lightest to heaviest:
+
+| Fix | What it does | Risk |
+|---|---|---|
+| Clear old tool results | Drops raw output the agent has already used | Low |
+| Trim | Drops the oldest messages | Can lose the original goal |
+| Compact | Replaces history with a summary | Can lose a detail that matters later |
+| Take notes | Writes key points outside the window to reload later | The agent has to know what's worth noting |
+
+A bigger window doesn't solve this. In "Lost in the Middle", models used information best at the start or end of the context and worst in the middle.
+
+<details>
+<summary>Go deeper: MemGPT treats context like RAM</summary>
+
+MemGPT borrows from operating systems. **Main context** is the prompt, which plays the part of RAM. **External context** is storage outside the prompt, which plays the part of disk. The model moves data between them by calling functions.
+
+Main context has three parts: the system instructions, a fixed-size **working context** for key facts, and a first-in, first-out queue of messages. External context has two: **recall storage**, which keeps every message, and **archival storage**, which holds text of any length.
+
+When the queue fills up, two things happen:
+
+1. At a warning level, such as 70% of the window, the system tells the model that eviction is coming. The model can then save what matters.
+2. At the flush level, such as 100%, the system evicts a batch of messages and folds them into a running summary. The originals stay in recall storage, so the model can still fetch them.
+
+The idea to remember is that the model manages its own memory, while the system enforces the limits.
+
+</details>
+
+<Quiz lesson="agent-memory" part="short-term" />
+
+## Long-term memory
+
+Long-term memory is available from any thread. In LangGraph it lives in a **store**, organized by namespace, such as one per user. The standard split comes from psychology, and the CoALA paper applied it to agents:
+
+| Kind | Holds | Example | Often built as |
+|---|---|---|---|
+| **Semantic** | Facts | "This customer is on the Pro plan" | A profile or a collection of facts |
+| **Episodic** | Experiences | How the agent solved a similar ticket | Logged runs, reused as few-shot examples |
+| **Procedural** | Rules and skills | "Always confirm before a refund" | The prompt, the code and the model weights |
+
+CoALA adds a fourth, **working memory**, for whatever is active in the current step.
+
+Don't confuse semantic *memory* with semantic *search*. The first is a kind of content, and the second is a way of finding things. You can use semantic search over episodic memories.
+
+### Profile or collection
+
+Facts can be stored in two ways:
+
+- **A profile** is one document that you keep updating. It's easy to load and gives the model the whole picture. But the model has to rewrite it each time, and that gets more error-prone as it grows.
+- **A collection** is many small memories. Adding one is easy, so less gets lost. But now you have to search it, remove duplicates and delete what's out of date.
+
+Use a profile for a small, fixed set of fields. Use a collection when you can't predict what will matter.
+
+<Quiz lesson="agent-memory" part="kinds" />
+
+## When to write
+
+| | In the hot path | In the background |
+|---|---|---|
+| **When** | Before the agent replies | In a separate job, later |
+| **Good for** | Memories needed right away, or that the user should see being saved | Keeping replies fast and the agent focused |
+| **Cost** | Adds latency, and the agent juggles two jobs | Other threads may miss recent facts, and you must decide when it runs |
+
+A common mix is to save explicit requests ("remember that I'm vegetarian") in the hot path and extract everything else in the background.
+
+<Quiz lesson="agent-memory" part="writing" />
+
+## How to retrieve
+
+Similarity search alone treats a two-year-old fact and yesterday's correction as equals. The Generative Agents paper ranks memories on three signals instead:
+
+- **Recency:** decays with the time since the memory was last *retrieved*, not since it was created. The paper multiplies by 0.995 for each hour.
+- **Importance:** a score the LLM gives when the memory is created. Eating breakfast scores low, and a breakup scores high.
+- **Relevance:** embedding similarity to the current situation.
+
+Each signal is scaled to between 0 and 1, then combined as a weighted sum.
+
+<details>
+<summary>Go deeper: how scaling can change the winner</summary>
+
+Take two memories and give all three signals equal weight:
+
+| | Last used | Recency | Importance | Relevance |
+|---|---|---|---|---|
+| **A** | 2 hours ago | 0.995² = 0.99 | 2 out of 10 | 0.80 |
+| **B** | 200 hours ago | 0.995²⁰⁰ = 0.37 | 9 out of 10 | 0.75 |
+
+**Adding the raw values**, with importance divided by 10, B narrowly wins: 0.37 + 0.90 + 0.75 = 2.02, against 0.99 + 0.20 + 0.80 = 1.99.
+
+**With min-max scaling**, which the paper uses, the higher value in each column becomes 1 and the lower becomes 0. A takes recency and relevance, so it wins 2 to 1.
+
+A's tiny lead on relevance, 0.80 to 0.75, became a full point. Min-max scaling stretches small gaps when there are few candidates or they score alike, so test your ranking on real queries.
+
+</details>
+
+<details>
+<summary>Go deeper: reflection</summary>
+
+Raw observations pile up without adding up to anything. Generative Agents also runs **reflection**: once the importance scores of recent events pass a threshold (150 in the paper), the agent draws higher-level conclusions from them and stores those as new memories. In the paper this happened two or three times a day.
+
+This is how an agent goes from "asked about refunds on Monday, Tuesday and Friday" to "is unhappy with the product". It's also a good answer to objective 5.5, adapting to prior experience.
+
+</details>
+
+<Quiz lesson="agent-memory" part="retrieval" />
+
+## Reading a scenario
+
+Exam objectives here are about choosing the right mechanism. These cues usually settle it:
+
+| The scenario says | Think |
+|---|---|
+| Resume, pause for approval, recover from a crash | Checkpointer with a database |
+| Remember the user next time | Long-term store |
+| Learn from how past tasks went | Episodic memory |
+| Improve its own instructions | Procedural memory |
+| Context is full or replies are getting slow | Clear tool results, then compact |
+| Uses outdated facts | Recency, or updating instead of adding |
+
+The table is this site's own summary of the lesson, not something Nvidia has published.
+
+## Final quiz
+
+<Quiz lesson="agent-memory" part="final" />
+
+To push further on any of this, run `/discuss agent memory` in Claude Code.
+
+## Sources
+
+<Sources ids={frontmatter.sources} />

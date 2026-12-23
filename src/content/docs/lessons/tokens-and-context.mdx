@@ -1,0 +1,86 @@
+---
+title: Tokens, context and KV cache
+description: What a context window costs, and why long prompts are slow.
+sidebar: { order: 2 }
+minutes: 8
+objectives: ["3.4", "7.4"]
+sources: [nv-inference, gqa, paged-attention, trt-kv]
+summary:
+  - Serving an LLM has two phases. Prefill reads the prompt in parallel, and decode writes the answer one token at a time.
+  - The KV cache saves repeated work during decode, but it grows with every token and every request.
+  - Decode is usually limited by memory bandwidth, not compute.
+  - Agents resend a growing history at every step, so keep the start of the prompt stable and let the cache reuse it.
+---
+import Quiz from '../../../components/Quiz.astro';
+import Sources from '../../../components/Sources.astro';
+
+<Quiz lesson="tokens-and-context" part="warmup" />
+
+## Tokens
+
+A token is a chunk of text, about four characters of English on average. Context limits, prices and speeds are all counted in tokens.
+
+Models can use different tokenizers, so the same text may be 1,000 tokens in one and 1,300 in another. Be careful when you compare tokens per second between two models, because a token may not hold the same amount of text in each.
+
+## Two phases
+
+| | Prefill | Decode |
+|---|---|---|
+| **Does** | Reads the whole prompt | Writes the answer |
+| **How** | All tokens in parallel | One token at a time |
+| **Limited by** | Compute | Memory bandwidth |
+| **You notice it as** | Time to first token | Speed of streaming |
+
+This split tells you where to look. If the first word is slow, work on the prompt. If streaming is slow, work on decoding.
+
+Decode leaves the GPU's math units underused, because each step does little math but has to read the weights and the cache. **Batching** several requests spreads the cost of reading the weights. **In-flight batching** goes further and swaps a finished request for a new one right away, so short answers don't wait for long ones.
+
+<Quiz lesson="tokens-and-context" part="phases" />
+
+## The KV cache
+
+To produce a token, attention needs the keys and values of every earlier token. Those don't change, so the server keeps them in GPU memory instead of recomputing them. The cost is space:
+
+```text
+bytes per token = 2 × layers × hidden size × bytes per number
+```
+
+The 2 is for keys and values. For Llama 2 7B at 16-bit precision, that's 2 × 32 × 4096 × 2, or about **0.5 MB per token**. A full 4,096-token context takes about 2 GB for a single request, on top of roughly 14 GB for the weights.
+
+The cache grows in step with both context length and batch size. Long contexts therefore mean fewer requests at once, and lower throughput.
+
+<details>
+<summary>Go deeper: making the cache smaller</summary>
+
+- **Multi-query attention (MQA)** has all query heads share a single set of keys and values. It's fast, but quality can drop.
+- **Grouped-query attention (GQA)** shares one set per *group* of query heads. It gets close to MQA's speed with close to full quality.
+- **PagedAttention** leaves the entries alone and fixes the waste around them. Older servers reserved one continuous stretch for the longest possible output. PagedAttention hands out small blocks as needed, like virtual memory in an operating system.
+- **Quantization** stores the numbers in fewer bits.
+
+The formula above assumes full multi-head attention. With GQA, the cache shrinks by the ratio of key-value heads to query heads.
+
+</details>
+
+<Quiz lesson="tokens-and-context" part="cache" />
+
+## What this means for agents
+
+An agent calls the model once per step and sends the whole history each time. Say the system prompt is 3,000 tokens and each step adds 1,000. Over 10 steps the context only reaches 12,000 tokens, but the model has read **75,000** in total.
+
+**Prefix reuse** takes away much of that cost. If a new request starts with the same tokens as an earlier one, the server can reuse the stored keys and values and only process what's new. TensorRT-LLM does this by keeping cache blocks in a search tree that later requests can match against.
+
+The match has to begin at the first token, which leads to some simple rules:
+
+- Put stable content first: instructions, then tool definitions.
+- Put changing content last. A timestamp on line one ruins reuse for everything after it.
+- Add to the history rather than editing it. Changing an early message forces everything after it to be processed again.
+
+The last rule conflicts with clearing old tool results, which edits the history. Clearing in occasional large batches, rather than at every step, keeps most of the benefit of both.
+
+## Final quiz
+
+<Quiz lesson="tokens-and-context" part="final" />
+
+## Sources
+
+<Sources ids={frontmatter.sources} />

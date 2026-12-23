@@ -1,0 +1,43 @@
+---
+import { getCollection } from 'astro:content';
+import { exam, concepts, link, type Concept } from '../data';
+const published = new Set((await getCollection('docs')).map((d) => d.id));
+const isUp = (id: string) => published.has(`lessons/${id}`);
+const groups: [string, Concept[]][] = [
+  ['LLM foundations', concepts.filter((c) => c.foundation)],
+  ['Agentic AI', concepts.filter((c) => !c.foundation)],
+];
+---
+
+{groups.map(([name, list]) => (
+  <>
+    <h2>{name}</h2>
+    <ol>
+      {list.map((c) => (
+        <li>
+          {isUp(c.id) ? <a href={link(`/lessons/${c.id}/`)}>{c.title}</a> : <span>{c.title} (planned)</span>}: {c.covers}.
+          {' '}<small>{c.objectives.length ? `Objectives ${c.objectives.join(', ')}.` : 'Background.'}{c.legacy && ' Retired by Nvidia, still on the blueprint.'}</small>
+        </li>
+      ))}
+    </ol>
+  </>
+))}
+
+<h2>Objectives</h2>
+{exam.domains.map((d) => (
+  <details>
+    <summary>{d.id}. {d.name} ({d.weight}%)</summary>
+    <ul>
+      {Object.entries(d.objectives).map(([id, text]) => (
+        <li>
+          <strong>{id}</strong> {text}{' '}
+          <small>
+            {concepts.filter((c) => c.objectives.includes(id)).map((c, i) => (
+              <>{i > 0 && ', '}{isUp(c.id) ? <a href={link(`/lessons/${c.id}/`)}>{c.title}</a> : c.title}</>
+            ))}
+          </small>
+        </li>
+      ))}
+    </ul>
+  </details>
+))}

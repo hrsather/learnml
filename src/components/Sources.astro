@@ -1,0 +1,12 @@
+---
+import { sources, sourceById } from '../data';
+interface Props { ids?: string[] }
+const { ids } = Astro.props;
+const list = ids ? ids.map((i) => sourceById.get(i)!) : sources;
+---
+
+<ul>
+  {list.map((s) => (
+    <li><a href={s.url}>{s.title}</a>, {s.by.replace(/\.$/, '')}. Checked {s.checked}.{s.note && ` ${s.note}.`}</li>
+  ))}
+</ul>

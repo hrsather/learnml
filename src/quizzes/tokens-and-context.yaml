@@ -1,0 +1,63 @@
+- id: tc-w1
+  part: warmup
+  prompt: An LLM takes a long time to show its first word, then streams quickly. What is the most likely cause?
+  options:
+    - {text: "The prompt is very long", correct: true, why: "The whole prompt has to be processed before the first token appears. After that, the pace depends on decoding."}
+    - {text: "The answer is very long", why: "A long answer adds to the total time, but it doesn't delay the first word."}
+    - {text: "The temperature is too high", why: "Temperature changes which token gets picked, not how long it takes."}
+    - {text: "The vocabulary is very large", why: "Vocabulary size affects every step about equally, so it wouldn't single out the first."}
+  source: nv-inference
+- id: tc-w2
+  part: warmup
+  prompt: What does a KV cache store?
+  options:
+    - {text: "Finished answers to common prompts", why: "That's a response cache, which sits in front of the model."}
+    - {text: "Attention keys and values for earlier tokens", correct: true, why: "Each new token needs them, and they don't change, so recomputing them every step would be wasteful."}
+    - {text: "The model weights used most often", why: "All the weights are used for every token, and they're stored separately."}
+    - {text: "Embeddings of retrieved documents", why: "Those live in a vector database."}
+  source: nv-inference
+- id: tc-p1
+  part: phases
+  prompt: Decoding is slow even though GPU compute is mostly idle. What is it waiting on?
+  options:
+    - {text: "Moving weights and KV data from memory", correct: true, why: "Decoding does little math per token but has to read a lot of data for it, so memory bandwidth sets the pace."}
+    - {text: "Tokenizing the prompt", why: "That happens once, before the model runs, and it's quick."}
+    - {text: "Loading the model from disk", why: "The weights are loaded once at startup and then stay in GPU memory."}
+    - {text: "Computing the softmax over the vocabulary", why: "That's more math, and here the math units are idle."}
+  source: nv-inference
+- id: tc-k1
+  part: cache
+  prompt: You double both the batch size and the sequence length. What happens to the size of the KV cache?
+  options:
+    - {text: "It doubles", why: "Each change doubles it, and there are two of them."}
+    - {text: "It grows four times", correct: true, why: "Size is proportional to batch size times sequence length, so the two factors multiply."}
+    - {text: "It grows eight times", why: "That would need a third factor to double, such as the number of layers."}
+    - {text: "It stays the same", why: "The weights stay the same size. The cache holds data for every token of every request."}
+  source: nv-inference
+- id: tc-f1
+  part: final
+  prompt: An agent puts the current time on the first line of its system prompt. Its prefix cache hit rate is near zero. What's the best fix?
+  options:
+    - {text: "Move the time to the end of the prompt", correct: true, why: "Reuse needs a matching prefix. A change on the first line makes everything after it a mismatch."}
+    - {text: "Give the cache more GPU memory", why: "More room doesn't help when no two prompts start the same way."}
+    - {text: "Shorten the system prompt", why: "It would cost less to process, but it still wouldn't match."}
+    - {text: "Lower the temperature", why: "Temperature affects the output. The cache depends on the input."}
+  source: trt-kv
+- id: tc-f2
+  part: final
+  prompt: How does grouped-query attention shrink the KV cache?
+  options:
+    - {text: "It stores keys and values in lower precision", why: "That's quantization. It also shrinks the cache, but in a different way."}
+    - {text: "Several query heads share one set of keys and values", correct: true, why: "Fewer key-value heads means less to store and read. Quality stays close to full multi-head attention."}
+    - {text: "It drops keys and values for the oldest tokens", why: "That describes limiting the attention window."}
+    - {text: "It splits the cache into fixed-size blocks", why: "That's PagedAttention, which cuts wasted space rather than the size of each entry."}
+  source: gqa
+- id: tc-f3
+  part: final
+  prompt: What problem does PagedAttention solve?
+  options:
+    - {text: "Memory wasted by reserving space for the longest possible output", correct: true, why: "It hands out small fixed-size blocks as they're needed, so more requests fit on the GPU."}
+    - {text: "Prompts that are longer than the context window", why: "It manages memory for the tokens you have. It doesn't extend what the model can handle."}
+    - {text: "Slow transfer between several GPUs", why: "The paper is about how the cache is laid out in memory, not about links between GPUs."}
+    - {text: "Attention scores growing with the square of length", why: "It computes the same scores. Only the storage changes."}
+  source: paged-attention

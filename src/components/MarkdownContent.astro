@@ -1,0 +1,36 @@
+---
+import Default from '@astrojs/starlight/components/MarkdownContent.astro';
+const { id, data } = Astro.locals.starlightRoute.entry;
+const lesson = data.summary ? id.replace('lessons/', '') : null;
+---
+
+<Default><slot /></Default>
+{lesson && <button type="button" class="read" data-lesson={lesson} aria-pressed="false">Mark as read</button>}
+
+<style>
+  .read { margin-top: 2rem; padding: 0.6rem 1.2rem; min-height: 2.75rem; font: inherit; font-weight: 600; cursor: pointer;
+    color: var(--sl-color-white); background: transparent; border: 1px solid var(--sl-color-gray-3); border-radius: 0.5rem; }
+  .read[aria-pressed='true'] { border-color: var(--sl-color-green); }
+</style>
+
+<script>
+  import { load, setRead } from '../progress';
+
+  const button = document.querySelector<HTMLButtonElement>('.read');
+  function show() {
+    const { read } = load();
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('nav a[href*="/lessons/"]')) {
+      a.classList.toggle('is-read', a.pathname.split('/').filter(Boolean).pop()! in read);
+    }
+    if (button) {
+      const done = button.dataset.lesson! in read;
+      button.setAttribute('aria-pressed', String(done));
+      button.textContent = done ? 'Read ✓' : 'Mark as read';
+    }
+  }
+  button?.addEventListener('click', () => {
+    setRead(button.dataset.lesson!, button.getAttribute('aria-pressed') !== 'true');
+    show();
+  });
+  show();
+</script>
