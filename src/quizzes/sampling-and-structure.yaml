@@ -1,63 +1,63 @@
 - id: ss-w1
   part: warmup
-  prompt: What does lowering the temperature do?
+  prompt: You send the same prompt to a hosted LLM 1,000 times at temperature 0. The outputs aren't all the same. What's the main cause?
   options:
-    - {text: "Makes likely tokens even more likely", correct: true, why: "It sharpens the distribution, so the output gets more predictable. That isn't the same as more accurate."}
-    - {text: "Removes unlikely tokens from the running", why: "That's top-k or top-p. Temperature only reshapes the probabilities."}
-    - {text: "Makes the model reason more carefully", why: "The model's computation is the same. Only the choice at the end changes."}
-    - {text: "Shortens the answer", why: "Length can shift as a side effect, but temperature doesn't control it."}
-  source: nucleus
+    - {text: "The server adds a little randomness anyway", why: "Greedy decoding always takes the top token. The variation comes from the logits themselves."}
+    - {text: "Your requests land in batches of different sizes", correct: true, why: "Batch size changes how sums are split, which shifts the last bits. Near a tie, that's enough to flip a token."}
+    - {text: "GPU threads finish in a random order", why: "This is the popular explanation, but repeating the exact same batch usually gives the same result."}
+    - {text: "The model weights are updated between calls", why: "That could happen over weeks, but it wouldn't explain differences within one run."}
+  source: nondeterminism
 - id: ss-w2
   part: warmup
-  prompt: Your agent must return JSON that matches a schema every time. Which approach guarantees the format?
+  prompt: With a JSON schema enforced, is the output the model's most likely answer among those that fit the schema?
   options:
-    - {text: "Asking for JSON in the prompt", why: "This often works, but nothing stops the model from adding a stray sentence."}
-    - {text: "Setting the temperature to 0", why: "The most likely token can still be one that breaks the format."}
-    - {text: "Constrained decoding", correct: true, why: "Tokens that would break the format are blocked at each step, so they can't be produced."}
-    - {text: "Including several examples", why: "Examples raise the odds of a good format, but they don't guarantee it."}
-  source: guided-generation
+    - {text: "Yes, since invalid answers are just removed", why: "That would need looking ahead. The mask only checks whether the next token is legal now."}
+    - {text: "Yes, but only at temperature 0", why: "Greedy choices are just as shortsighted. Each step can still commit to a poor path."}
+    - {text: "No, since each step is masked without looking ahead", correct: true, why: "A token can be legal now and still lead somewhere the model finds unlikely."}
+    - {text: "No, since the schema changes the model's weights", why: "The weights are untouched. Only the choice of token is restricted."}
+  source: grammar-aligned
 - id: ss-s1
   part: sampling
-  prompt: "The next-token probabilities are 0.5, 0.3, 0.1, 0.06 and 0.04. With top-p set to 0.75, how many tokens can be picked?"
+  prompt: The model is very unsure. Its top token has a probability of 0.04, with a long flat tail behind it. Which setting lets in the most unlikely tokens?
   options:
-    - {text: "One", why: "The first token covers only 0.5, which is short of 0.75."}
-    - {text: "Two", correct: true, why: "0.5 + 0.3 = 0.8 is the smallest set that reaches 0.75. Those two are then rescaled to add up to 1."}
-    - {text: "Three", why: "The first two already reach 0.75, so the third is cut."}
-    - {text: "All five", why: "That would be plain sampling, or top-p set to 1."}
-  source: nucleus
+    - {text: "Top-k of 40", why: "This stops at 40 tokens, however flat the tail is."}
+    - {text: "Top-p of 0.95", correct: true, why: "It must keep adding tokens until they reach 95%, and with a flat tail that takes a great many."}
+    - {text: "Min-p of 0.1", why: "Its cutoff is 0.004 here, a tenth of the top token, so the far tail is dropped."}
+    - {text: "Greedy decoding", why: "This only ever takes the top token."}
+  source: min-p
 - id: ss-c1
   part: structure
-  prompt: With constrained decoding on, an agent returns valid JSON with a customer ID that doesn't exist. What went wrong?
+  prompt: The schema requires a "diagnosis" from a list of 20 codes. When the notes are too vague, the agent returns a confident wrong code. What's the best first fix?
   options:
-    - {text: "The schema was applied after generation", why: "The JSON is valid, so the constraint did its job. The problem is what's inside."}
-    - {text: "Nothing, since constraints only cover the format", correct: true, why: "The ID has the right type and shape. You still have to check it against real data."}
-    - {text: "The temperature was too high", why: "Even at a low temperature, the model can confidently produce an ID that isn't real."}
-    - {text: "The schema was too strict", why: "A looser schema would let more bad values through."}
-  source: guided-generation
+    - {text: "Lower the temperature", why: "It would pick the same wrong code more consistently."}
+    - {text: "Add an \"insufficient information\" option", correct: true, why: "The mask removes every way to say \"I don't know\", so the model has to choose a code. Give it a legal way out."}
+    - {text: "Turn off the schema and parse free text", why: "You'd lose reliable output to fix a problem that one extra option solves."}
+    - {text: "Retry until the answers agree", why: "The model could agree with itself on the same forced guess."}
+  source: grammar-aligned
 - id: ss-f1
   part: final
-  prompt: How does top-p differ from top-k?
+  prompt: "First token A has probability 0.8, and 5% of its continuations are valid. B has probability 0.2, and all of its continuations are valid. Both are legal first tokens. How often does constrained decoding choose A?"
   options:
-    - {text: "Top-p adapts how many tokens it keeps", correct: true, why: "When the model is sure, few tokens are kept. When it isn't, more are. Top-k always keeps the same number."}
-    - {text: "Top-p always keeps more tokens", why: "When one token is very likely, top-p may keep only that one."}
-    - {text: "Top-p works without probabilities", why: "It's defined by adding probabilities up until they reach p."}
-    - {text: "Top-p only applies at temperature 0", why: "At temperature 0 the top token is always picked, so top-p has nothing to do."}
-  source: nucleus
+    - {text: "About 17% of the time", why: "That's the model's true preference among valid outputs: 0.04 out of 0.24. The mask can't see that far ahead."}
+    - {text: "About 50% of the time", why: "Nothing here evens out the odds."}
+    - {text: "80% of the time", correct: true, why: "Both tokens are legal now, so their probabilities are left alone. The true share among valid outputs is only 17%."}
+    - {text: "Never, since A usually fails", why: "A is legal at this step. The mask doesn't estimate what comes later."}
+  source: grammar-aligned
 - id: ss-f2
   part: final
-  prompt: "After you switch on strict JSON output, an agent gets worse at multi-step math. What's a good first thing to try?"
+  prompt: Why does JSON need a pushdown automaton rather than a finite-state machine?
   options:
-    - {text: "Let it reason in plain text, then convert to JSON", correct: true, why: "This separates thinking from formatting. In the study, stricter formats generally hurt reasoning more."}
-    - {text: "Raise the temperature for more variety", why: "The problem is the format getting in the way of reasoning, not a lack of variety."}
-    - {text: "Make the schema stricter", why: "Stricter formats were linked to larger drops in reasoning."}
-    - {text: "Remove the schema and parse the text", why: "You'd get the reasoning back but lose reliable output, and you can have both."}
-  source: speak-freely
+    - {text: "JSON has too many possible keys", why: "A large set of keys is still finite, which a state machine can handle."}
+    - {text: "JSON can nest to any depth", correct: true, why: "Matching brackets means remembering how many are open. That needs a stack, which a finite-state machine doesn't have."}
+    - {text: "JSON tokens vary in length", why: "That makes tokens awkward to match in either design, but it doesn't call for a stack."}
+    - {text: "JSON allows numbers and strings", why: "Both can be described with regular expressions."}
+  source: xgrammar
 - id: ss-f3
   part: final
-  prompt: At each step, how does constrained decoding enforce a format?
+  prompt: "Your eval score rises from 71% to 72% after a prompt change. Both runs used temperature 0. What should you do before shipping?"
   options:
-    - {text: "It retries until the output parses", why: "That's validate and retry, which happens after generation."}
-    - {text: "It blocks tokens the format doesn't allow", correct: true, why: "A mask rules out invalid tokens before one is picked, based on what has been written so far."}
-    - {text: "It adds the schema to the system prompt", why: "That's only a request, and the model can ignore it."}
-    - {text: "It fine-tunes the model on the schema", why: "The weights don't change, so it works with any schema right away."}
-  source: guided-generation
+    - {text: "Ship it, since temperature 0 removes noise", why: "Outputs at temperature 0 still vary with server load."}
+    - {text: "Repeat both runs and compare the spread", correct: true, why: "Each run is a single sample. You need to know whether one point is more than run-to-run variation."}
+    - {text: "Set a fixed seed and run it once more", why: "A seed fixes the random draws. At temperature 0 there are none, and the logits can still shift."}
+    - {text: "Raise the temperature and test again", why: "That adds noise and changes what you're measuring."}
+  source: nondeterminism

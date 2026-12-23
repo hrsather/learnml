@@ -97,3 +97,21 @@
     - {text: "Procedural", correct: true, why: "The prompt is part of how the agent behaves. Rewriting it from feedback is often called reflection or meta-prompting."}
     - {text: "Short-term", why: "The new prompt applies to every future conversation, so it isn't tied to one thread."}
   source: lc-memory
+- id: mem-p1
+  part: production
+  prompt: A customer moved in March, but told your agent in June. In April, the agent shipped to the old address. An auditor asks if the agent ignored what it knew. What do you need to have stored?
+  options:
+    - {text: "The latest address and when it was last updated", why: "That shows the current state. It can't show what the agent believed in April."}
+    - {text: "When each address was true, and when you learned it", correct: true, why: "The move was valid from March but only known from June. With both dates, you can show that the agent acted on the best information it had."}
+    - {text: "Every version of the address, in order", why: "The order alone doesn't separate when the move happened from when you were told."}
+    - {text: "The full transcript of every conversation", why: "The answer is in there somewhere, but you'd have to reconstruct both timelines by hand."}
+  source: zep
+- id: mem-p2
+  part: production
+  prompt: An agent saves every completed run to a shared store and reuses similar runs as examples. A user who can only chat with it wants to affect other users' results. Can they?
+  options:
+    - {text: "No, since they can't write to the store directly", why: "The agent writes for them. That's what a query-only attack exploits."}
+    - {text: "No, as long as the system prompt is hidden", why: "The attack doesn't need the system prompt. It works through what the agent saves."}
+    - {text: "Yes, by getting it to save a flawed run", correct: true, why: "Completed isn't the same as correct. The flawed run gets retrieved as an example for someone else."}
+    - {text: "Yes, but only by guessing another user's ID", why: "In a shared store, similar questions are enough to bring the record up."}
+  source: minja

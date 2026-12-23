@@ -1,9 +1,9 @@
 # One entry per lesson, in suggested reading order.
 # `foundation`: background the exam assumes; it may map to no objective.
 # `legacy`: the exam names this tool but Nvidia has retired it, so teach old and new.
-- {id: transformers, title: Transformers and attention, foundation: true, objectives: [], covers: "How a transformer turns tokens into the next token"}
-- {id: tokens-and-context, title: "Tokens, context and KV cache", foundation: true, objectives: ["3.4", "7.4"], covers: "What a context window costs, and why long prompts are slow"}
-- {id: sampling-and-structure, title: Sampling and structured output, foundation: true, objectives: ["2.1", "2.3"], covers: "Temperature, top-p, constrained decoding"}
+- {id: transformers, title: Inside the transformer, foundation: true, objectives: [], covers: "Circuits, modern block design, and why reasoning takes tokens"}
+- {id: tokens-and-context, title: The cost of context, foundation: true, objectives: ["3.4", "7.4"], covers: "Serving math, KV cache, prefix reuse, speculative decoding"}
+- {id: sampling-and-structure, title: Sampling and constraints, foundation: true, objectives: ["2.1", "2.3"], covers: "Truncation, nondeterminism, and how constrained decoding skews output"}
 - {id: embeddings, title: Embeddings, foundation: true, objectives: ["6.1"], covers: "What similarity means, and where it misleads"}
 - {id: adapting-llms, title: "Prompting, RAG or fine-tuning", foundation: true, objectives: ["2.1", "6.1"], covers: "Which one to reach for, and when to combine them"}
 - {id: agent-architectures, title: Agent architectures, objectives: ["1.8", "1.6"], covers: "The agent loop; reactive, deliberative and hybrid designs; when a workflow beats an agent"}

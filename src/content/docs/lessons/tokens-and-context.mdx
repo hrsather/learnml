@@ -1,81 +1,149 @@
 ---
-title: Tokens, context and KV cache
-description: What a context window costs, and why long prompts are slow.
+title: The cost of context
+description: Serving math, KV cache, prefix reuse and speculative decoding, from an agent's point of view.
 sidebar: { order: 2 }
-minutes: 8
+minutes: 14
 objectives: ["3.4", "7.4"]
-sources: [nv-inference, gqa, paged-attention, trt-kv]
+sources: [nv-inference, h100, llama3, gqa, paged-attention, sarathi, distserve, trt-kv, speculative, context-engineering]
 summary:
-  - Serving an LLM has two phases. Prefill reads the prompt in parallel, and decode writes the answer one token at a time.
-  - The KV cache saves repeated work during decode, but it grows with every token and every request.
-  - Decode is usually limited by memory bandwidth, not compute.
-  - Agents resend a growing history at every step, so keep the start of the prompt stable and let the cache reuse it.
+  - You can estimate serving speed on paper. Decode is limited by how many bytes must be read per token, and prefill by how much math there is.
+  - With long contexts, the KV cache overtakes the weights as the main cost. For Llama 3 8B with 8K contexts, that happens at about 15 concurrent requests.
+  - Prefill and decode interfere when they share a GPU. Chunked prefill and separate GPUs are the two main fixes.
+  - An agent's total input grows with the square of its step count. Prefix caching makes the new work linear, but only if you never touch the start of the prompt.
+  - Speculative decoding speeds up a single request without changing its output distribution, but helps little on a busy GPU.
 ---
 import Quiz from '../../../components/Quiz.astro';
 import Sources from '../../../components/Sources.astro';
 
 <Quiz lesson="tokens-and-context" part="warmup" />
 
-## Tokens
+## A model of serving you can do on paper
 
-A token is a chunk of text, about four characters of English on average. Context limits, prices and speeds are all counted in tokens.
+Serving has two phases. **Prefill** processes the prompt in parallel. **Decode** then writes one token per step. They run into different limits:
 
-Models can use different tokenizers, so the same text may be 1,000 tokens in one and 1,300 in another. Be careful when you compare tokens per second between two models, because a token may not hold the same amount of text in each.
+- **Prefill is limited by compute.** Many tokens share each read of the weights.
+- **Decode is limited by memory bandwidth.** Each step reads all the weights, plus the KV cache, to do very little math.
 
-## Two phases
-
-| | Prefill | Decode |
-|---|---|---|
-| **Does** | Reads the whole prompt | Writes the answer |
-| **How** | All tokens in parallel | One token at a time |
-| **Limited by** | Compute | Memory bandwidth |
-| **You notice it as** | Time to first token | Speed of streaming |
-
-This split tells you where to look. If the first word is slow, work on the prompt. If streaming is slow, work on decoding.
-
-Decode leaves the GPU's math units underused, because each step does little math but has to read the weights and the cache. **Batching** several requests spreads the cost of reading the weights. **In-flight batching** goes further and swaps a finished request for a new one right away, so short answers don't wait for long ones.
-
-<Quiz lesson="tokens-and-context" part="phases" />
-
-## The KV cache
-
-To produce a token, attention needs the keys and values of every earlier token. Those don't change, so the server keeps them in GPU memory instead of recomputing them. The cost is space:
+Put numbers on it with Llama 3 8B at 16-bit precision on one H100. The weights are 16 GB. The GPU has 80 GB of memory, reads 3.35 TB/s, and does roughly 990 TFLOP/s of dense 16-bit math. A forward pass takes about 2 operations per parameter, so 16 GFLOP per token.
 
 ```text
-bytes per token = 2 × layers × hidden size × bytes per number
+Decode, one request
+  read 16 GB of weights      16 / 3350     = 4.8 ms
+  do 16 GFLOP of math        16 / 990,000  = 0.016 ms
+
+Prefill, 10,000 tokens
+  do 160 TFLOP of math       160 / 990     = 0.16 s
 ```
 
-The 2 is for keys and values. For Llama 2 7B at 16-bit precision, that's 2 × 32 × 4096 × 2, or about **0.5 MB per token**. A full 4,096-token context takes about 2 GB for a single request, on top of roughly 14 GB for the weights.
+In decode, the math takes about 0.3% of the time. That caps a single stream near **210 tokens per second**, however fast the chip computes. These are ceilings, and real systems land below them, but the ratios guide you well.
 
-The cache grows in step with both context length and batch size. Long contexts therefore mean fewer requests at once, and lower throughput.
+It also explains why **batching** works. Fifty requests can share the same 4.8 ms read of the weights. By this estimate, you'd need about 300 requests before math became the limit. In practice, something else gets in the way first.
 
-<details>
-<summary>Go deeper: making the cache smaller</summary>
+## The KV cache takes over
 
-- **Multi-query attention (MQA)** has all query heads share a single set of keys and values. It's fast, but quality can drop.
-- **Grouped-query attention (GQA)** shares one set per *group* of query heads. It gets close to MQA's speed with close to full quality.
-- **PagedAttention** leaves the entries alone and fixes the waste around them. Older servers reserved one continuous stretch for the longest possible output. PagedAttention hands out small blocks as needed, like virtual memory in an operating system.
-- **Quantization** stores the numbers in fewer bits.
+Every earlier token's keys and values must be kept and re-read at each step:
 
-The formula above assumes full multi-head attention. With GQA, the cache shrinks by the ratio of key-value heads to query heads.
+```text
+bytes per token = 2 × layers × KV heads × head size × bytes per number
+Llama 3 8B      = 2 × 32 × 8 × 128 × 2 = 128 KB
+```
 
-</details>
+That sounds small. For an 8K context it's 1.07 GB **per request**, and unlike the weights, it isn't shared:
+
+| Requests at 8K | Weights | KV cache | Time per step | Each | Total |
+|---|---|---|---|---|---|
+| 1 | 16 GB | 1 GB | 5.1 ms | 196 tok/s | 196 tok/s |
+| 15 | 16 GB | 16 GB | 9.6 ms | 104 tok/s | 1,565 tok/s |
+| 50 | 16 GB | 54 GB | 21 ms | 48 tok/s | 2,403 tok/s |
+
+At 15 requests, the server already spends as much time reading KV data as reading weights. By about 60, the GPU is full. At this point, a smaller cache beats a faster chip.
+
+For a bigger model, a single Llama 3 70B request with a full 128K context needs about **43 GB** of KV cache, more than half an H100.
+
+That's what the main optimizations go after:
+
+- **Grouped-query attention** shares each set of keys and values among several query heads. Llama 3 8B has 32 query heads and 8 KV heads, so its cache is a quarter of what it would be otherwise. This is chosen when the model is trained.
+- **PagedAttention** allocates the cache in small blocks as it grows. Earlier servers reserved one continuous stretch for the longest possible output, and most of it sat empty.
+- **KV quantization** stores fewer bits per number, and trades a little accuracy for capacity.
 
 <Quiz lesson="tokens-and-context" part="cache" />
 
-## What this means for agents
+## When the two phases collide
 
-An agent calls the model once per step and sends the whole history each time. Say the system prompt is 3,000 tokens and each step adds 1,000. Over 10 steps the context only reaches 12,000 tokens, but the model has read **75,000** in total.
+**In-flight batching** adds and removes requests at every step, so short answers don't wait for long ones. But it creates a new problem. When a request with a long prompt joins, its prefill can hold up a step that dozens of streams were waiting on. Users see output freeze midway. The Sarathi-Serve authors measured stalls lasting several seconds.
 
-**Prefix reuse** takes away much of that cost. If a new request starts with the same tokens as an earlier one, the server can reuse the stored keys and values and only process what's new. TensorRT-LLM does this by keeping cache blocks in a search tree that later requests can match against.
+There are two main answers:
 
-The match has to begin at the first token, which leads to some simple rules:
+| | Chunked prefill | Disaggregated serving |
+|---|---|---|
+| **Idea** | Split the prefill into pieces and mix them with decode steps | Run prefill and decode on different GPUs |
+| **Gains** | No stalls, on the same hardware | No interference, and each phase can be scaled and tuned separately |
+| **Costs** | The new request's first token comes a bit later | The KV cache has to be sent between GPUs |
 
-- Put stable content first: instructions, then tool definitions.
-- Put changing content last. A timestamp on line one ruins reuse for everything after it.
-- Add to the history rather than editing it. Changing an early message forces everything after it to be processed again.
+The DistServe paper also argues for a better metric. Raw throughput counts tokens that arrived too late to be useful. **Goodput** is the highest request rate at which you still meet your targets, for both time to first token and time per output token. When you compare serving setups, ask for goodput at *your* targets.
 
-The last rule conflicts with clearing old tool results, which edits the history. Clearing in occasional large batches, rather than at every step, keeps most of the benefit of both.
+For agents, the two targets matter differently. No one is watching the intermediate steps stream, so what counts is the time for the whole step. A chat reply needs a fast first token. A tool call needs a fast last one.
+
+## Agents and the quadratic bill
+
+An agent resends its history at every step. With a system prompt of *S* tokens and *d* new tokens per step, the input over *N* steps adds up to:
+
+```text
+N·S + d·N(N − 1)/2
+S = 3000, d = 1000, N = 10  →  75,000 tokens read
+                       N = 50  →  1,375,000 tokens read
+```
+
+Five times the steps costs eighteen times the input. This is why long agent runs get expensive so suddenly.
+
+**Prefix caching** fixes most of it. If a request starts with exactly the same tokens as an earlier one, the server reuses the stored KV blocks and only processes what's new. In the 10-step example, the prefill work drops from 75,000 tokens to 12,000. TensorRT-LLM does this with blocks stored in a search tree, where later requests look up the longest match.
+
+The match runs from the first token and stops at the first difference. That has design consequences:
+
+- **Order by how often things change.** Tool definitions and instructions first, then stable context, then the conversation. A timestamp on line one means no reuse at all.
+- **Serialize deterministically.** JSON keys in a different order are different tokens.
+- **Append, don't edit.** Changing message 3 throws away everything after it.
+- **Don't swap tools partway through.** Definitions sit near the front, so removing one invalidates the whole conversation. Keep them all and restrict which can be called instead.
+- **Watch slow tools.** While a tool runs, the blocks sit idle and may be evicted. TensorRT-LLM evicts by priority and then by least recent use, and can move blocks to CPU memory rather than drop them.
+
+### Caching against clearing
+
+This runs into standard advice on context. Clearing old tool results keeps the model focused, but it edits the history and breaks the cache from that point on.
+
+Think of it as an investment. Clearing costs one re-prefill of everything after the edit, and saves reading the cleared tokens at every later step. So clear in large, rare batches, and clear when many steps remain. Trimming a little at every step is the worst of both.
+
+Caching also doesn't make long context *better*. Reused tokens still take up KV memory, still get read at every decode step, and still compete for the model's attention.
+
+<Quiz lesson="tokens-and-context" part="agents" />
+
+<details>
+<summary>Go deeper: speculative decoding</summary>
+
+Decode wastes compute, so spend it on guessing. A small draft model proposes γ tokens. The large model checks them all in one pass, which costs about the same as producing one token. It accepts the longest run of good guesses and adds one token of its own.
+
+The acceptance rule is built so that the output has **exactly the same distribution** as the large model alone. It isn't an approximation.
+
+If each guess is accepted with probability α, and one draft step costs a fraction *c* of a large step:
+
+```text
+tokens per large pass = (1 − α^(γ+1)) / (1 − α)
+speedup               = that / (γc + 1)
+```
+
+With γ = 4 and c = 0.05:
+
+| α | Tokens per pass | Speedup |
+|---|---|---|
+| 0.5 | 1.94 | 1.6× |
+| 0.8 | 3.36 | 2.8× |
+| 0.9 | 4.10 | 3.4× |
+
+Two things to know before you turn it on:
+
+- **It depends on predictable text.** Code, JSON and quoted passages accept many guesses. Creative writing at high temperature accepts few.
+- **It spends spare compute.** With one stream, there's plenty. On a heavily batched GPU, rejected guesses compete with other requests' work, and the gain can shrink or vanish.
+
+</details>
 
 ## Final quiz
 

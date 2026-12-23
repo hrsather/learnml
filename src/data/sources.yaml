@@ -10,7 +10,7 @@
 - {id: lc-memory, title: "Memory overview", by: LangChain, url: "https://docs.langchain.com/oss/python/concepts/memory", checked: "2026-12-23"}
 - {id: lg-persistence, title: "LangGraph persistence", by: LangChain, url: "https://docs.langchain.com/oss/python/langgraph/persistence", checked: "2026-12-23"}
 - {id: ibm-memory, title: "What is AI agent memory?", by: IBM, url: "https://www.ibm.com/think/topics/ai-agent-memory", checked: "2026-12-23", note: "On the study guide's reading list"}
-- {id: context-engineering, title: "Effective context engineering for AI agents", by: Anthropic, url: "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents", checked: "2026-12-23"}
+- {id: context-engineering, title: "Effective context engineering for AI agents", by: Anthropic, url: "https://www.anthropic.com/research/effective-context-engineering-for-ai-agents", checked: "2026-12-23"}
 - {id: attention, title: "Attention Is All You Need", by: "Vaswani et al.", url: "https://arxiv.org/abs/1706.03762", checked: "2026-12-23"}
 - {id: rope, title: "RoFormer: Enhanced Transformer with Rotary Position Embedding", by: "Su et al.", url: "https://arxiv.org/abs/2104.09864", checked: "2026-12-23"}
 - {id: gqa, title: "GQA: Training Generalized Multi-Query Transformer Models", by: "Ainslie et al.", url: "https://arxiv.org/abs/2305.13245", checked: "2026-12-23"}
@@ -21,3 +21,21 @@
 - {id: guided-generation, title: "Efficient Guided Generation for Large Language Models", by: "Willard and Louf", url: "https://arxiv.org/abs/2307.09702", checked: "2026-12-23"}
 - {id: speak-freely, title: "Let Me Speak Freely? Format Restrictions and LLM Performance", by: "Tam et al.", url: "https://arxiv.org/abs/2408.02442", checked: "2026-12-23"}
 - {id: nim-structured, title: "Structured generation with NIM (1.12)", by: NVIDIA, url: "https://archive.docs.nvidia.com/nim/large-language-models/1.12.0/structured-generation.html", checked: "2026-12-23", note: "Archived version. Check the current docs before building on it"}
+- {id: circuits, title: "A Mathematical Framework for Transformer Circuits", by: "Elhage et al.", url: "https://transformer-circuits.pub/2021/framework/index.html", checked: "2026-12-23"}
+- {id: induction, title: "In-context Learning and Induction Heads", by: "Olsson et al.", url: "https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html", checked: "2026-12-23"}
+- {id: cot-power, title: "The Expressive Power of Transformers with Chain of Thought", by: "Merrill and Sabharwal", url: "https://arxiv.org/abs/2310.07923", checked: "2026-12-23"}
+- {id: flash-attention, title: "FlashAttention: Fast and Memory-Efficient Exact Attention", by: "Dao et al.", url: "https://arxiv.org/abs/2205.14135", checked: "2026-12-23"}
+- {id: attention-sinks, title: "Efficient Streaming Language Models with Attention Sinks", by: "Xiao et al.", url: "https://arxiv.org/abs/2309.17453", checked: "2026-12-23"}
+- {id: mixtral, title: "Mixtral of Experts", by: "Jiang et al.", url: "https://arxiv.org/abs/2401.04088", checked: "2026-12-23"}
+- {id: llama3, title: "The Llama 3 Herd of Models", by: Meta, url: "https://arxiv.org/abs/2407.21783", checked: "2026-12-23"}
+- {id: h100, title: "H100 specifications", by: NVIDIA, url: "https://www.nvidia.com/en-us/data-center/h100/", checked: "2026-12-23"}
+- {id: speculative, title: "Fast Inference from Transformers via Speculative Decoding", by: "Leviathan et al.", url: "https://arxiv.org/abs/2211.17192", checked: "2026-12-23"}
+- {id: distserve, title: "DistServe: Disaggregating Prefill and Decoding", by: "Zhong et al.", url: "https://arxiv.org/abs/2401.09670", checked: "2026-12-23"}
+- {id: sarathi, title: "Taming Throughput-Latency Tradeoff with Sarathi-Serve", by: "Agrawal et al.", url: "https://arxiv.org/abs/2403.02310", checked: "2026-12-23"}
+- {id: min-p, title: "Min-p Sampling for Creative and Coherent LLM Outputs", by: "Nguyen et al.", url: "https://arxiv.org/abs/2407.01082", checked: "2026-12-23"}
+- {id: grammar-aligned, title: "Grammar-Aligned Decoding", by: "Park et al.", url: "https://arxiv.org/abs/2405.21047", checked: "2026-12-23"}
+- {id: xgrammar, title: "XGrammar: Flexible and Efficient Structured Generation", by: "Dong et al.", url: "https://arxiv.org/abs/2411.15100", checked: "2026-12-23"}
+- {id: nondeterminism, title: "Defeating Nondeterminism in LLM Inference", by: "Thinking Machines Lab", url: "https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/", checked: "2026-12-23"}
+- {id: longmemeval, title: "LongMemEval: Benchmarking Chat Assistants on Long-Term Memory", by: "Wu et al.", url: "https://arxiv.org/abs/2410.10813", checked: "2026-12-23"}
+- {id: zep, title: "Zep: A Temporal Knowledge Graph Architecture for Agent Memory", by: "Rasmussen et al.", url: "https://arxiv.org/abs/2501.13956", checked: "2026-12-23"}
+- {id: minja, title: "Memory Injection Attacks on LLM Agents via Query-Only Interaction", by: "Dong et al.", url: "https://arxiv.org/abs/2503.03704", checked: "2026-12-23"}

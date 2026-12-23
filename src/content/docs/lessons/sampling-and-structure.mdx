@@ -1,84 +1,123 @@
 ---
-title: Sampling and structured output
-description: How the next token gets picked, and how to get output your code can rely on.
+title: Sampling and constraints
+description: Truncation, nondeterminism, and what constrained decoding does to the distribution.
 sidebar: { order: 3 }
-minutes: 7
+minutes: 13
 objectives: ["2.1", "2.3"]
-sources: [nucleus, guided-generation, speak-freely, nim-structured]
+sources: [nucleus, min-p, nondeterminism, guided-generation, xgrammar, grammar-aligned, speak-freely, nim-structured]
 summary:
-  - The model outputs probabilities, and sampling settings decide which token gets picked.
-  - Temperature reshapes the probabilities. Top-k and top-p cut off unlikely tokens.
-  - Constrained decoding guarantees the format of the output, but not that the content is true.
-  - Strict formats can hurt reasoning, so let the model think first and format second.
+  - Temperature rescales log-odds. Top-p and min-p cut the unreliable tail in ways that behave differently when the model is unsure.
+  - Temperature 0 isn't reproducible on most servers, because the result depends on how many other requests share your batch.
+  - Constrained decoding guarantees the format, but it doesn't sample from "the model's distribution, given valid output". It can steer the model into answers it considers unlikely.
+  - Field order in a schema matters. An answer field that comes first is written before any reasoning.
 ---
 import Quiz from '../../../components/Quiz.astro';
 import Sources from '../../../components/Sources.astro';
 
 <Quiz lesson="sampling-and-structure" part="warmup" />
 
-## Picking a token
+## Shaping the distribution
 
-At each step, the model gives every token in its vocabulary a score. Softmax turns the scores into probabilities, and then something has to choose.
+**Temperature** divides the logits by *T* before the softmax. The cleanest way to see it is that it raises the ratio between any two tokens' probabilities to the power 1/*T*. If one token is 1.67 times as likely as another:
 
-- **Greedy** always takes the most likely token.
-- **Temperature** divides the scores before the softmax. Below 1, likely tokens gain ground. Above 1, the field evens out.
-- **Top-k** keeps the *k* most likely tokens and drops the rest.
-- **Top-p**, or nucleus sampling, keeps the smallest set of tokens whose probabilities add up to at least *p*.
-
-Take next-token probabilities of 0.5, 0.3, 0.1, 0.06 and 0.04. With top-p at 0.75, the first two add up to 0.8, so only they survive. They're rescaled to 0.625 and 0.375, and one is drawn.
-
-The cutoffs exist because of the **long tail**. Thousands of tokens each have a tiny probability, but together they add up. Sample without a cutoff and you'll sooner or later draw a strange one, and the text drifts from there.
-
-<details>
-<summary>Go deeper: why not always take the most likely text?</summary>
-
-The paper behind top-p found that aiming for the most probable text produces bland, repetitive output, sometimes stuck in a loop. Human writing isn't like that. It regularly uses words that aren't the most likely choice.
-
-Those experiments used GPT-2 on open-ended writing. Newer models loop less, and tasks with one right answer suit greedy or low-temperature settings much better. The lesson that lasts is that *most probable* and *best* aren't the same thing.
-
-</details>
-
-### What to use in an agent
-
-| Task | Setting |
+| T | Ratio becomes |
 |---|---|
-| Calling tools, extracting data, routing | Low temperature |
-| Brainstorming, varied drafts | Higher temperature, with top-p |
-| Several attempts to compare or vote on | Higher temperature, or every attempt comes out alike |
+| 0.5 | 2.78 |
+| 1 | 1.67 |
+| 2 | 1.29 |
 
-These are starting points, so check them against your own evals. Change temperature or top-p, not both at once, or you won't know which one made the difference.
+The order never changes, so temperature can't make the model prefer a different token. It only changes how often you see the runners-up.
+
+**Truncation** deals with a separate problem, the tail. Tens of thousands of tokens each have a tiny probability, and together they carry real weight. The model's estimates are least reliable there. One bad draw also lasts, because the model then has to continue from it.
+
+- **Top-k** keeps a fixed number of tokens.
+- **Top-p** keeps the smallest set whose probabilities reach *p*.
+- **Min-p** keeps every token at least some fraction as likely as the top one.
+
+Top-p and min-p come apart when the model is unsure. Suppose the top token has a probability of 0.05 and the rest is spread thin. Top-p of 0.9 has to keep adding tokens until it reaches 90%, which goes deep into the tail. Min-p of 0.1 keeps only tokens above 0.005. When the top token is at 0.9, that same min-p setting raises its cutoff to 0.09. The min-p authors report the largest gains at high temperature, which flattens the distribution and is where top-p lets in the most junk.
+
+**Greedy isn't "best" either.** The top-p paper found that searching for the most probable text gives dull, looping output, while human text regularly uses less likely words. Those tests used GPT-2 on open-ended writing. For tasks with one right answer, low temperature is still a sound default.
 
 <Quiz lesson="sampling-and-structure" part="sampling" />
 
-## Structured output
+## Temperature 0 isn't deterministic
 
-Agents pass model output to code, and code needs a predictable format. There are three ways to get one, from weakest to strongest:
+Greedy decoding has no randomness, so the same prompt should give the same output. On most servers, it doesn't.
 
-1. **Ask for it** in the prompt, with an example. It's simple, and it fails some of the time.
-2. **Validate and retry.** Parse the output, and send any error back to the model. It works with any model, but each retry costs time and tokens.
-3. **Constrained decoding.** At each step, block every token that would break the format. Invalid output can't be produced.
+Thinking Machines Lab sampled Qwen3-235B 1,000 times at temperature 0 with one prompt. They got **80 different completions**. All of them matched for the first 102 tokens and then began to split.
 
-Nvidia's NIM supports the third. Its docs describe constraining output with a JSON schema, a regular expression, a grammar or a fixed list of choices.
+The common explanation is that GPUs add numbers in an unpredictable order, and floating-point addition depends on order. The second half is true, but the forward pass in most servers is actually repeatable, *if you run the same batch again*. The real cause is that **the kernels aren't batch-invariant**. A different batch size changes how the sums are split up, which changes the last few bits. Your batch size depends on who else is using the server. When two tokens are nearly tied, a tiny difference flips the choice, and everything after it diverges.
 
-<details>
-<summary>Go deeper: how the blocking stays fast</summary>
+With batch-invariant kernels, all 1,000 completions were identical. That comes at some cost in speed.
 
-Checking the whole vocabulary against the format at every step would be slow. The approach behind the Outlines library turns the format, such as a regular expression, into a **finite-state machine**. It then works out ahead of time which tokens are allowed from each state.
+What this means for you:
 
-During generation, the server only tracks the current state and looks up its allowed tokens. Everything else gets a probability of zero. JSON can be nested to any depth, which takes a grammar rather than a plain state machine, but the idea is the same.
+- **An eval run at temperature 0 is still one sample.** Run it several times and report the spread before you believe a one-point gain.
+- **Seeds don't fix it.** They pin the random draws, not the logits.
+- **Replaying a failed agent run may not reproduce it.** Log the actual outputs and tool results. A prompt and a seed aren't enough.
 
-</details>
+## Constrained decoding
 
-### What it doesn't give you
+Agents need output that parses. Prompting for JSON fails some of the time, and failures compound: at 95% valid output per call, a 10-call run finishes cleanly only 60% of the time.
 
-**Valid isn't the same as correct.** A schema can require a customer ID, and the model can invent one that fits. Check values against real data before acting on them.
+Constrained decoding makes it 100% by blocking every token that would break the format.
 
-**Strict formats can get in the way of thinking.** One study found that models got worse at reasoning tasks under format restrictions, and that stricter formats generally hurt more. Two ways around it:
+### How it stays fast
 
-- Let the model answer in plain text, then convert the answer in a second step.
-- Put a `reasoning` field *before* the `answer` field in your schema. Tokens are written in order, so an answer that comes first can't benefit from reasoning that comes after it.
+Checking the whole vocabulary against a grammar at each step would be slow, so the work is done ahead of time.
+
+- **For regular expressions**, compile the pattern to a finite-state machine, then precompute which tokens are allowed in each state. Masking becomes a lookup. This is the idea behind Outlines.
+- **For JSON and other nested formats**, a state machine isn't enough, because it can't count open brackets. You need a pushdown automaton, which adds a stack. Now the allowed tokens depend on the stack too, and there are endless possible stacks.
+
+XGrammar's insight is that the stack rarely matters. With a JSON grammar and Llama 3.1's 128K vocabulary, only 1,134 tokens, under 1%, need the stack to decide. The rest are checked in advance and cached. It also does the grammar work while the GPU is busy, so the overhead is close to zero.
+
+Tokens don't line up with grammar symbols, which makes all of this harder. One token might be `"},`, which closes a string and an object and adds a comma. Token boundaries can hurt quality too. If your prompt ends partway through what would normally be a single token, the model has to continue from a split it rarely saw in training.
+
+NVIDIA's NIM exposes this as JSON schemas, regular expressions, grammars or a fixed list of choices.
+
+### What it does to the distribution
+
+You'd hope that constrained decoding gives you what the model *would* have said, limited to valid outputs. It doesn't. It fixes each step on its own, with no idea where a choice leads.
+
+Say both A and B are allowed as the first token:
+
+| First token | Model's probability | Chance the rest comes out valid | Valid probability |
+|---|---|---|---|
+| A | 0.90 | 0.01 | 0.009 |
+| B | 0.10 | 1.00 | 0.100 |
+
+Among valid outputs, the model prefers B: 0.100 out of 0.109, or **92%**. But constrained decoding picks A **90%** of the time, because A is legal at that moment. It's then forced down a path the model considers unlikely, and it returns well-formed output that's probably poor.
+
+The Grammar-Aligned Decoding paper shows that all such masking can skew the output, and that fixing it exactly is intractable in general. In practice:
+
+- **Make the format one the model would choose anyway.** Describe the schema in the prompt *and* enforce it. The mask should almost never have to step in.
+- **Give it a way out.** Without a `null` or `"unknown"` option, a model that doesn't know has to invent a value.
+- **Watch for forced tokens.** If the mask often removes the model's top choice, the schema and the prompt disagree. That's worth alerting on.
 
 <Quiz lesson="sampling-and-structure" part="structure" />
+
+### Format against reasoning
+
+"Let Me Speak Freely?" found that format limits hurt reasoning tasks, and that stricter ones generally hurt more. Part of the cause was mundane: in JSON mode, some models wrote the `answer` key before the `reason` key. The answer was fixed before any reasoning had been written.
+
+This follows from the first lesson. Reasoning tokens are where the sequential computation happens, so they only help if they come *before* the answer.
+
+- Put `reasoning` before `answer` in the schema.
+- For hard problems, let the model answer freely, then convert to the format with a second, cheaper call.
+- Classification is different. Limiting the output to a set of labels often does no harm, and can help.
+
+## Settings for agents
+
+| Step | Start with | Why |
+|---|---|---|
+| Tool calls, extraction | Low temperature, schema enforced | One right answer, and code reads it |
+| Planning | Low to moderate temperature, free text first | It needs reasoning room more than variety |
+| Several attempts, then vote | Temperature around 0.7 or higher | Identical attempts can't correct each other |
+| LLM judge | Low temperature, reasoning before the score | You want consistency, but still repeat runs |
+
+These are starting points drawn from the sections above, not measured optima. Tune one setting at a time against your own evals.
+
+A valid tool call can still be wrong. A schema checks that `customer_id` is a string, not that the customer exists. Check values against real systems before any step that has side effects.
 
 ## Final quiz
 

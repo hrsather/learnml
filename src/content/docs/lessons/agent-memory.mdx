@@ -2,14 +2,15 @@
 title: Agent memory
 description: Short-term and long-term memory for agents, what to write, and how to retrieve it.
 sidebar: { order: 9 }
-minutes: 10
+minutes: 15
 objectives: ["1.4", "5.1", "5.4", "5.5"]
-sources: [coala, memgpt, generative-agents, lost-middle, lc-memory, lg-persistence, ibm-memory, context-engineering]
+sources: [coala, memgpt, generative-agents, lost-middle, lc-memory, lg-persistence, longmemeval, zep, minja, ibm-memory, context-engineering]
 summary:
   - An LLM keeps nothing between calls. Memory is whatever your system stores and puts back into the prompt.
   - Short-term memory belongs to one conversation. The main problem is fitting it into the context window.
   - Long-term memory is shared across conversations. It splits into facts (semantic), experiences (episodic) and rules (procedural).
   - The design choices are what to write, when to write it, and how to rank what you retrieve.
+  - In production, the hard parts are facts that change, memories planted by an attacker, and measuring whether any of it helps.
 ---
 import Quiz from '../../../components/Quiz.astro';
 import Sources from '../../../components/Sources.astro';
@@ -86,6 +87,8 @@ Use a profile for a small, fixed set of fields. Use a collection when you can't 
 | **Good for** | Memories needed right away, or that the user should see being saved | Keeping replies fast and the agent focused |
 | **Cost** | Adds latency, and the agent juggles two jobs | Other threads may miss recent facts, and you must decide when it runs |
 
+The background job has a further advantage: it sees the whole conversation. A hot-path write might store "wants a refund" one message before the customer changes their mind.
+
 A common mix is to save explicit requests ("remember that I'm vegetarian") in the hot path and extract everything else in the background.
 
 <Quiz lesson="agent-memory" part="writing" />
@@ -128,6 +131,54 @@ This is how an agent goes from "asked about refunds on Monday, Tuesday and Frida
 </details>
 
 <Quiz lesson="agent-memory" part="retrieval" />
+
+## What breaks in production
+
+### Facts change
+
+Overwriting a fact when it changes loses history. Never overwriting leaves the agent with contradictions. Databases have an old answer to this, and Zep's agent memory uses it: **bi-temporal** records, which track two timelines.
+
+| Timeline | Question it answers | Example |
+|---|---|---|
+| **Valid time** | When was this true in the world? | Lived in Oslo from 2021 until March 2025 |
+| **System time** | When did we know it? | Learned about the move in June 2025 |
+
+When a new fact contradicts an old one, the old one isn't deleted. Its validity is closed off at the moment the new one begins. The agent can then answer "where do they live?" and "where did they live in 2023?", and you can also explain why it gave an outdated answer in April.
+
+Zep has an LLM compare each new fact with similar stored ones to spot contradictions. So every write costs a retrieval and a model call, which is another reason to write in the background.
+
+### Memory is an attack surface
+
+Prompt injection usually ends with the conversation. Injected *memory* persists, and it reaches other people if they share a store.
+
+The MINJA attack needs no access to the database. The attacker only chats with the agent, and leads it to write its own flawed reasoning into memory as a successful example. Later, another user asks something related, the agent retrieves that record as a worked example, and follows it. Across the paper's settings, the malicious records got into memory **98%** of the time, and the attack then succeeded about 77% of the time on average. The main assumption is that users share a memory bank.
+
+Some defenses follow from how it works:
+
+- **Keep memory separate per user** by default. Sharing should be a deliberate step with a review.
+- **Store where each memory came from**, so you can trace a bad one and remove everything from the same source.
+- **Treat retrieved memory as data, not instructions.** Never let a memory alone authorize an action.
+- **Don't save a run as a good example** just because it finished. Require a check that it was right.
+
+These reduce the risk rather than remove it.
+
+### Knowing whether it works
+
+"It remembered my name" isn't an eval. LongMemEval splits long-term memory into five abilities, which make a good checklist for your own tests:
+
+1. **Extraction:** recall a specific detail.
+2. **Multi-session reasoning:** combine facts from several conversations.
+3. **Temporal reasoning:** handle dates and order.
+4. **Knowledge updates:** use the new value, not the old one.
+5. **Abstention:** say so when the answer was never given.
+
+On this benchmark, long-context models that were handed the full history did 30% to 60% worse than when they were given only the relevant sessions. So skipping memory design and pasting everything in isn't a free pass.
+
+The authors' ablations suggest some practical defaults: store individual exchanges rather than whole sessions, index them by extracted facts as well as raw text, and use dates in the query to narrow the search.
+
+Run your evals in two stages. First check whether the right memory was *retrieved*, then whether the model *used* it. The fixes are completely different.
+
+<Quiz lesson="agent-memory" part="production" />
 
 ## Reading a scenario
 

@@ -1,63 +1,63 @@
 - id: tc-w1
   part: warmup
-  prompt: An LLM takes a long time to show its first word, then streams quickly. What is the most likely cause?
+  prompt: You run one stream of an 8B model and swap in a GPU with twice the compute and the same memory bandwidth. What happens to tokens per second?
   options:
-    - {text: "The prompt is very long", correct: true, why: "The whole prompt has to be processed before the first token appears. After that, the pace depends on decoding."}
-    - {text: "The answer is very long", why: "A long answer adds to the total time, but it doesn't delay the first word."}
-    - {text: "The temperature is too high", why: "Temperature changes which token gets picked, not how long it takes."}
-    - {text: "The vocabulary is very large", why: "Vocabulary size affects every step about equally, so it wouldn't single out the first."}
+    - {text: "It roughly doubles", why: "The math is a tiny part of each decode step, so speeding it up saves almost nothing."}
+    - {text: "It barely changes", correct: true, why: "Single-stream decode is limited by reading weights from memory, and that takes just as long as before."}
+    - {text: "It improves by about half", why: "That would need compute to be a large share of the step. For one stream, it's well under 1%."}
+    - {text: "It drops, because of extra overhead", why: "Nothing about faster math slows the memory reads."}
   source: nv-inference
 - id: tc-w2
   part: warmup
-  prompt: What does a KV cache store?
+  prompt: An agent runs 10 steps and then 50, adding the same number of tokens each time. Without caching, how does its total input grow?
   options:
-    - {text: "Finished answers to common prompts", why: "That's a response cache, which sits in front of the model."}
-    - {text: "Attention keys and values for earlier tokens", correct: true, why: "Each new token needs them, and they don't change, so recomputing them every step would be wasteful."}
-    - {text: "The model weights used most often", why: "All the weights are used for every token, and they're stored separately."}
-    - {text: "Embeddings of retrieved documents", why: "Those live in a vector database."}
-  source: nv-inference
-- id: tc-p1
-  part: phases
-  prompt: Decoding is slow even though GPU compute is mostly idle. What is it waiting on?
-  options:
-    - {text: "Moving weights and KV data from memory", correct: true, why: "Decoding does little math per token but has to read a lot of data for it, so memory bandwidth sets the pace."}
-    - {text: "Tokenizing the prompt", why: "That happens once, before the model runs, and it's quick."}
-    - {text: "Loading the model from disk", why: "The weights are loaded once at startup and then stay in GPU memory."}
-    - {text: "Computing the softmax over the vocabulary", why: "That's more math, and here the math units are idle."}
+    - {text: "About 5 times", why: "That would be true if each step's input stayed the same size. Here it keeps growing."}
+    - {text: "Well over 10 times", correct: true, why: "Each step resends everything before it, so the total grows with roughly the square of the number of steps."}
+    - {text: "Exactly 50 times", why: "The growth depends on the ratio between the runs, not on the step count alone."}
+    - {text: "It stays flat after the first step", why: "That's closer to what caching achieves for the prefill work per step."}
   source: nv-inference
 - id: tc-k1
   part: cache
-  prompt: You double both the batch size and the sequence length. What happens to the size of the KV cache?
+  prompt: A 32-layer model has 8 KV heads of size 128 and uses 16-bit numbers. How big is the KV cache for one 32K-token request?
   options:
-    - {text: "It doubles", why: "Each change doubles it, and there are two of them."}
-    - {text: "It grows four times", correct: true, why: "Size is proportional to batch size times sequence length, so the two factors multiply."}
-    - {text: "It grows eight times", why: "That would need a third factor to double, such as the number of layers."}
-    - {text: "It stays the same", why: "The weights stay the same size. The cache holds data for every token of every request."}
-  source: nv-inference
+    - {text: "About 0.5 GB", why: "Check the factor of 2 for keys and values, and the 2 bytes per number."}
+    - {text: "About 4 GB", correct: true, why: "2 × 32 × 8 × 128 × 2 bytes = 128 KB per token, and 32K of those is about 4 GB."}
+    - {text: "About 16 GB", why: "That's what you'd get with 32 KV heads. Sharing among 8 cuts it to a quarter."}
+    - {text: "About 64 GB", why: "That's 16 times too high. Work out the bytes per token first, then multiply by the length."}
+  source: gqa
+- id: tc-a1
+  part: agents
+  prompt: To save tokens, an agent only includes the tool definitions relevant to each step, at the top of the prompt. Costs go up. Why?
+  options:
+    - {text: "The model makes more tool-calling mistakes", why: "Fewer tools often helps accuracy. The cost comes from somewhere else."}
+    - {text: "Each change breaks the prefix match", correct: true, why: "The definitions sit at the front, so changing them forces the whole conversation to be processed again."}
+    - {text: "Tool definitions can't be cached", why: "They cache well, as long as they stay the same."}
+    - {text: "Choosing the tools needs an extra model call", why: "It might, but that call is small next to re-reading the whole history at each step."}
+  source: trt-kv
 - id: tc-f1
   part: final
-  prompt: An agent puts the current time on the first line of its system prompt. Its prefix cache hit rate is near zero. What's the best fix?
+  prompt: Users say streaming replies sometimes freeze for a second or more midway. Average throughput looks fine. What should you suspect first?
   options:
-    - {text: "Move the time to the end of the prompt", correct: true, why: "Reuse needs a matching prefix. A change on the first line makes everything after it a mismatch."}
-    - {text: "Give the cache more GPU memory", why: "More room doesn't help when no two prompts start the same way."}
-    - {text: "Shorten the system prompt", why: "It would cost less to process, but it still wouldn't match."}
-    - {text: "Lower the temperature", why: "Temperature affects the output. The cache depends on the input."}
-  source: trt-kv
+    - {text: "Long prompts being prefilled on the same GPU", correct: true, why: "A big prefill can hold up a step that every active stream is waiting on. Chunking it, or moving it to other GPUs, fixes this."}
+    - {text: "A KV cache that is too fragmented", why: "Fragmentation limits how many requests fit. It doesn't cause pauses midway."}
+    - {text: "A draft model rejecting too many guesses", why: "That slows the average pace. Even with every guess rejected, each pass still yields a token."}
+    - {text: "Too few KV heads in the model", why: "Fewer KV heads makes decode faster, if anything."}
+  source: sarathi
 - id: tc-f2
   part: final
-  prompt: How does grouped-query attention shrink the KV cache?
+  prompt: Speculative decoding speeds up your single-user demo 2.5 times. In production, on fully batched GPUs, it does almost nothing. Why?
   options:
-    - {text: "It stores keys and values in lower precision", why: "That's quantization. It also shrinks the cache, but in a different way."}
-    - {text: "Several query heads share one set of keys and values", correct: true, why: "Fewer key-value heads means less to store and read. Quality stays close to full multi-head attention."}
-    - {text: "It drops keys and values for the oldest tokens", why: "That describes limiting the attention window."}
-    - {text: "It splits the cache into fixed-size blocks", why: "That's PagedAttention, which cuts wasted space rather than the size of each entry."}
-  source: gqa
+    - {text: "Batched requests use a different sampling rule", why: "The acceptance rule is the same for every request."}
+    - {text: "The spare compute it relied on is gone", correct: true, why: "Guessing pays off when the GPU's math units are idle. In a large batch, they're busy with other requests."}
+    - {text: "The draft model can't run in batches", why: "It can. The question is whether there's capacity to spare."}
+    - {text: "Production traffic lowers output quality", why: "The output distribution is unchanged by design, whatever the load."}
+  source: speculative
 - id: tc-f3
   part: final
-  prompt: What problem does PagedAttention solve?
+  prompt: Server A reaches 3,000 tokens per second. Server B reaches 2,400 but meets your latency targets at a higher request rate. Which has the better goodput?
   options:
-    - {text: "Memory wasted by reserving space for the longest possible output", correct: true, why: "It hands out small fixed-size blocks as they're needed, so more requests fit on the GPU."}
-    - {text: "Prompts that are longer than the context window", why: "It manages memory for the tokens you have. It doesn't extend what the model can handle."}
-    - {text: "Slow transfer between several GPUs", why: "The paper is about how the cache is laid out in memory, not about links between GPUs."}
-    - {text: "Attention scores growing with the square of length", why: "It computes the same scores. Only the storage changes."}
-  source: paged-attention
+    - {text: "Server A, since it produces more tokens", why: "Tokens that arrive after the deadline count for throughput but not for goodput."}
+    - {text: "Server B, since it serves more requests on time", correct: true, why: "Goodput is the highest request rate that still meets your latency targets."}
+    - {text: "Neither, since goodput measures output quality", why: "It's a serving metric and says nothing about how good the text is."}
+    - {text: "They're equal once batch sizes match", why: "Two systems can use the same batch size and still schedule work very differently."}
+  source: distserve

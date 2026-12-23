@@ -1,63 +1,72 @@
 - id: tf-w1
   part: warmup
-  prompt: A decoder-only LLM writes a 200-token answer. How does it produce those tokens?
+  prompt: An attention heatmap shows a head putting 90% of its weight on the word "not". What can you conclude?
   options:
-    - {text: "All at once, in a single pass", why: "It can read the prompt in parallel, but each new token depends on the ones before it."}
-    - {text: "One at a time, feeding each one back in", correct: true, why: "This is autoregressive generation. It's why long answers take longer than short ones."}
-    - {text: "As a rough draft, then edited in place", why: "A standard LLM never goes back to change a token it has already produced."}
-    - {text: "One sentence at a time", why: "The model works in tokens and has no built-in notion of a sentence."}
-  source: nv-inference
+    - {text: "The model understood the negation", why: "The weight shows where the head looked. What it copied from there, and whether later layers used it, is unknown."}
+    - {text: "The head read from that position, and little else", correct: true, why: "Attention weights only describe where a head looks. What it writes is set by separate matrices."}
+    - {text: "Removing the word would change the output", why: "It might not. The head could be writing something that nothing downstream reads."}
+    - {text: "The head specializes in negation", why: "One example can't show that, and the weight doesn't reveal what the head does with it."}
+  source: circuits
 - id: tf-w2
   part: warmup
-  prompt: In attention, what decides how much token A draws from token B?
+  prompt: In a Llama-style 8B model, where are most of the parameters?
   options:
-    - {text: "The distance between them", why: "Position can influence the score, but there's no fixed rule that nearer tokens count more."}
-    - {text: "A's query compared with B's key", correct: true, why: "Their dot product is the score. After softmax, it becomes the weight on B's value."}
-    - {text: "A's value compared with B's value", why: "Values are what gets passed along. They play no part in the scoring."}
-    - {text: "How often they appeared together in training", why: "Training shapes the weights, but the score is computed fresh for each input."}
-  source: attention
-- id: tf-a1
-  part: attention
-  prompt: You remove the causal mask while training a next-token predictor. The loss drops to almost nothing, but the model generates garbage. Why?
+    - {text: "The query, key, value and output projections", why: "These come to about 42M per block, against about 176M in the feed-forward network."}
+    - {text: "The feed-forward networks", correct: true, why: "They hold about 81% of each block."}
+    - {text: "The token embeddings", why: "With a 128K vocabulary, the input and output matrices are about 1B of the 8B."}
+    - {text: "They're spread evenly across all parts", why: "The split is lopsided. Attention gets the attention, but not the parameters."}
+  source: llama3
+- id: tf-c1
+  part: circuits
+  prompt: Why can't a one-layer transformer form an induction head?
   options:
-    - {text: "The softmax becomes saturated", why: "That's the problem that scaling by √d addresses. The mask does something else."}
-    - {text: "Each position can see the token it should predict", correct: true, why: "The model learns to copy the answer from the future. At generation time there's no future to copy from."}
-    - {text: "The attention heads all become identical", why: "The mask has no effect on whether heads differ from each other."}
-    - {text: "The model loses track of word order", why: "Order comes from positional information, which is still there."}
-  source: attention
-- id: tf-b1
-  part: block
-  prompt: Which part of a transformer block moves information between tokens?
+    - {text: "One layer has too few heads", why: "More heads in the same layer wouldn't help, because they can't read each other's output."}
+    - {text: "The second head needs what the first one wrote", correct: true, why: "Its keys must already say which token came before. An earlier layer has to write that into the stream."}
+    - {text: "One layer has no positional information", why: "Position can be available in a one-layer model. What's missing is composition."}
+    - {text: "A single softmax can't be sharp enough", why: "One head can attend very sharply. The trouble is that it has nothing to match on yet."}
+  source: induction
+- id: tf-m1
+  part: modern
+  prompt: To run an endless chat, you keep only the latest 4,096 tokens in the KV cache. Quality collapses as soon as the first tokens are dropped, although they said nothing useful. Why?
   options:
-    - {text: "The feed-forward network", why: "It processes each position separately, using the same weights for all of them."}
-    - {text: "The attention layer", correct: true, why: "It's the only step where one position reads from another."}
-    - {text: "The residual connection", why: "It carries each position's own vector forward unchanged."}
-    - {text: "The layer normalization", why: "It rescales each position's own vector."}
-  source: attention
+    - {text: "The positions no longer start from zero", why: "RoPE depends on relative distance, so a shifted start is not what breaks it."}
+    - {text: "Idle heads were parking their weight there", correct: true, why: "Softmax weights must add up to 1, so unused weight goes to the first tokens. Remove them and every head's distribution shifts."}
+    - {text: "The system prompt was lost", why: "That can hurt too, but the paper found the same collapse whatever the first tokens said."}
+    - {text: "The cache became fragmented", why: "Fragmentation wastes memory. It doesn't change the output."}
+  source: attention-sinks
+- id: tf-d1
+  part: depth
+  prompt: A classifier prompt asks whether service A depends on service F, given 40 "X calls Y" facts, and allows only "yes" or "no". Accuracy falls as the chains get longer. What's the best explanation?
+  options:
+    - {text: "The facts don't fit in the context window", why: "Forty short facts is a tiny prompt."}
+    - {text: "Following a chain takes steps that one pass can't provide", correct: true, why: "This is graph reachability, which a fixed-depth pass can't solve at scale. Allow reasoning tokens, or traverse the graph in code."}
+    - {text: "The temperature is too high", why: "Randomness would add errors at every length, not mostly on long chains."}
+    - {text: "The model hasn't seen these service names", why: "The names are all in the prompt. The difficulty tracks the number of hops."}
+  source: cot-power
 - id: tf-f1
   part: final
-  prompt: Why are attention scores divided by √d before the softmax?
+  prompt: FlashAttention is several times faster than a naive implementation. What does it give up?
   options:
-    - {text: "To make the weights add up to 1", why: "Softmax already guarantees that, whatever the scale."}
-    - {text: "To stop large scores from flattening the gradients", correct: true, why: "Dot products grow with dimension. Large ones push softmax to where its gradients are tiny, and training stalls."}
-    - {text: "To reduce the memory attention needs", why: "Scaling changes the numbers, not the size of the matrices."}
-    - {text: "To give nearby tokens more weight", why: "The same divisor applies to every score, whatever the distance."}
-  source: attention
+    - {text: "Accuracy, since it skips small attention scores", why: "That describes sparse or approximate attention. This one is exact."}
+    - {text: "Nothing in the result, which is exact", correct: true, why: "It reorders the work into tiles so less data moves between slow and fast memory. The math is the same."}
+    - {text: "The ability to use a causal mask", why: "Masks work normally with it."}
+    - {text: "Precision, since it runs in 8-bit", why: "It doesn't depend on lower precision. The speed comes from moving less data."}
+  source: flash-attention
 - id: tf-f2
   part: final
-  prompt: You double the length of a prompt. Roughly what happens to the number of attention scores?
+  prompt: Mixtral has 47B parameters and uses 13B per token. Compared with a dense 13B model at the same precision, what does serving it take?
   options:
-    - {text: "It stays the same", why: "Every token gets compared with others, so more tokens means more scores."}
-    - {text: "It doubles", why: "There are twice as many queries, but each one also has twice as many keys to look at."}
-    - {text: "It quadruples", correct: true, why: "Scores grow with the square of the length, because it's queries times keys."}
-    - {text: "It grows exponentially", why: "The growth is quadratic. That's steep, but far slower than exponential."}
-  source: attention
+    - {text: "Similar compute and similar memory", why: "Compute is similar, but every expert has to be loaded, because any token might need any of them."}
+    - {text: "Similar compute and far more memory", correct: true, why: "The router can pick any expert, so all 47B parameters must be ready even though each token uses 13B."}
+    - {text: "Far more compute and similar memory", why: "It's the other way round."}
+    - {text: "Far more compute and far more memory", why: "Only two of eight experts run per token, so compute stays close to the 13B model."}
+  source: mixtral
 - id: tf-f3
   part: final
-  prompt: What do multiple attention heads give you that one large head doesn't?
+  prompt: You rotate a query and a key with RoPE, then move both 100 positions later. What happens to their score?
   options:
-    - {text: "Several relationships tracked at once", correct: true, why: "Each head has its own projections, so each can focus on something different. A single head averages them together."}
-    - {text: "A longer maximum context", why: "Context length doesn't depend on the number of heads."}
-    - {text: "Generation of several tokens per step", why: "Heads work side by side within a step, but each step still yields one token."}
-    - {text: "Information about word order", why: "Heads are as blind to order as a single head is. That comes from positional information."}
-  source: attention
+    - {text: "It stays the same", correct: true, why: "Both rotate by the same extra angle, which cancels in the dot product. Only the distance between them counts."}
+    - {text: "It shrinks, since later positions decay", why: "Absolute position cancels out. The score can only change if the gap changes."}
+    - {text: "It grows, since recent tokens are favored", why: "RoPE has no built-in preference for later positions."}
+    - {text: "It changes unpredictably", why: "The rotation is a fixed function of position, and here its effect cancels exactly."}
+  source: rope
