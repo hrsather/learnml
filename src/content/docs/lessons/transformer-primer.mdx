@@ -2,14 +2,15 @@
 title: Transformer primer
 description: From text to next token, built up from the pieces, with a worked attention example.
 sidebar: { order: 0 }
-minutes: 18
+minutes: 23
 objectives: []
 sources: [attention, llama3, nv-inference]
 summary:
   - Builds a transformer from scratch, assuming only linear algebra and how neural networks are trained. Every later lesson relies on the terms defined here.
   - Text becomes tokens, tokens become vectors, and the model outputs a probability for every possible next token.
   - Attention is a soft lookup. Each token compares its query with other tokens' keys and takes a weighted average of their values.
-  - A block is attention plus a small neural network, each adding its result to a running vector. A model is a stack of identical blocks.
+  - Heads run side by side, so a block can do many lookups at once. Blocks run one after another, so a later lookup can build on an earlier one.
+  - A block is attention plus a small neural network, each adding its result to a running vector. A model is a stack of blocks with the same structure.
   - Chat, tool calls and reasoning are all this same next-token loop over differently formatted text.
 ---
 import Quiz from '../../../components/Quiz.astro';
@@ -18,6 +19,8 @@ import GenerationLoop from '../../../diagrams/GenerationLoop.astro';
 import AttentionWeights from '../../../diagrams/AttentionWeights.astro';
 import TransformerBlock from '../../../diagrams/TransformerBlock.astro';
 import ModelShapes from '../../../diagrams/ModelShapes.astro';
+import HeadSplit from '../../../diagrams/HeadSplit.astro';
+import BlockHops from '../../../diagrams/BlockHops.astro';
 
 <Quiz lesson="transformer-primer" part="warmup" />
 
@@ -75,7 +78,14 @@ Use four tokens and vectors of length 2, with numbers chosen by hand. We're upda
 3. **Softmax** turns the scores into weights that add up to 1. (These show 0.99 only because of rounding.)
 4. **Average** the values with those weights: 0.73 × (4, 0) + 0.04 × (0, 4) + 0.04 × (0, 0) + 0.18 × (1, 1) = (3.10, 0.34).
 
-That's close to server's value of (4, 0), so the new information for "it" is mostly whatever "server" hands over. In matrix form, for all tokens at once:
+That's close to server's value of (4, 0), so the new information for "it" is mostly whatever "server" hands over. The value isn't a pointer to "server". It's content, copied over.
+
+The weight and the value do separate jobs:
+
+- **Query and key decide how much.** The weight comes only from them. Changing a value never changes a weight in that step.
+- **The value decides what.** A token contributes weight × value, so a token with a big weight and a value near zero contributes almost nothing.
+
+Weights also compete, because they add up to 1. Raise one token's score, and every other token's weight falls. In matrix form, for all tokens at once:
 
 ```text
 Attention(Q, K, V) = softmax(QKᵀ / √dₖ) V
@@ -93,15 +103,27 @@ A useful consequence: adding tokens at the end never changes the results for ear
 
 ### Several heads
 
-One set of weights can only look in one pattern at a time. So the model runs several attention operations side by side, and each operation is called a **head**. In the original design, every head has its own smaller Q, K and V matrices. Llama 3 8B has 32 query heads per layer, each working in 4,096 / 32 = 128 dimensions. To save memory, it shares each set of keys and values among four query heads, for reasons "The cost of context" gets into.
+Everything so far describes one **head**: one lookup, giving each token one set of weights that adds up to 1. That's limiting. If "crashed" needs to know both *what* crashed and *when*, one head has to split its weight between the two and blend the answers.
 
-Their outputs are joined end to end into a vector of length *d*, and a final matrix, W<sub>O</sub>, mixes them. Heads learn their own specialties. Nobody assigns them.
+So the model runs many heads side by side. Each has its own matrices, so each can look for something different:
+
+<HeadSplit />
+
+- **A head reads the whole vector**, not a slice of it. Its W<sub>Q</sub>, W<sub>K</sub> and W<sub>V</sub> each turn 4,096 numbers into 128. Every one of those 128 is a weighted mix of all 4,096, like a learned question about the token.
+- **Shrinking keeps it cheap.** 32 heads of 128 numbers cost about as much as one head of 4,096. The price is that each head can carry only a little.
+- **Heads learn their own specialties.** Nobody assigns them, and many don't have a role we can name.
+- **Heads can't see each other's results.** They all start from the same vectors and run at the same time.
+- **One last matrix combines them.** The 32 results are joined end to end, back to 4,096 numbers, and W<sub>O</sub> mixes them into a single update.
+
+Llama 3 8B has 32 of these query heads per block. It bends the rule above to save memory: each group of four heads shares one W<sub>K</sub> and one W<sub>V</sub>, and only W<sub>Q</sub> is separate for every head. "The cost of context" gets into why.
 
 <Quiz lesson="transformer-primer" part="attention" />
 
 ## The block
 
-Attention moves information around, but does little with it. The second half of a block is a **feed-forward network** (FFN): a small neural network with one hidden layer, usually several times wider than *d*. It's applied to each position separately, with the same weights everywhere. So attention moves information *between* positions, and the FFN processes it *within* one.
+A **block** is one full round of updates: all the heads together, then a second step. **Layer** usually means the same thing, so "32 layers" means 32 blocks.
+
+Attention moves information around, but does little with it. That second step is a **feed-forward network** (FFN): a small neural network with one hidden layer, usually several times wider than *d*. It's applied to each position separately, with the same weights everywhere. So attention moves information *between* positions, and the FFN processes it *within* one.
 
 Both halves are wired the same way:
 
@@ -110,14 +132,14 @@ Both halves are wired the same way:
 - **Residual connection:** the step's output is *added* to its input rather than replacing it. A block only has to learn a correction, and gradients can flow straight down the main line through dozens of layers.
 - **Normalization** rescales each vector before the step reads it, so values stay in a range that trains well. Modern models do this before each step, as drawn here. The 2017 design did it after.
 
-Stack identical blocks, each with its own weights, and you have the model:
+Stack blocks with the same structure, each with its own weights, and you have the model:
 
 | Llama 3 8B | |
 |---|---|
 | Vocabulary | about 128,000 tokens |
 | Width *d* | 4,096 |
 | Blocks (layers) | 32 |
-| Query heads per layer | 32, sharing 8 sets of keys and values |
+| Query heads per block | 32, sharing 8 sets of keys and values |
 | FFN hidden width | 14,336 |
 | Parameters | about 8 billion |
 
@@ -126,6 +148,47 @@ Stack identical blocks, each with its own weights, and you have the model:
 This design is called **decoder-only**, because it keeps just the text-generating half of the original 2017 transformer. That one also had an *encoder*, which read its whole input without a causal mask. Encoder-style models are still common for turning text into a single vector for search.
 
 <Quiz lesson="transformer-primer" part="block" />
+
+## Why stack blocks
+
+What passes from one block to the next isn't a single vector. It's the whole table, with one vector for every token. For a 1,000-token prompt, each block takes in 1,000 vectors and puts out 1,000 updated ones. In every block, token 400 can read tokens 1 to 400, itself included.
+
+Each block makes **new** queries, keys and values from the vectors it receives. That's the point of stacking. Take this sentence:
+
+> The web server was fine, but the database server crashed because it…
+
+Both "server" tokens start from the same embedding, so the first block has little to tell them apart but position. By later blocks, one vector has picked up "web" and the other "database". Their keys and values now differ, and a query can find the right one.
+
+Here's one way that information could reach "it", with each lookup building on the last:
+
+<BlockHops />
+
+It isn't the only route. From block 2 on, "it" could also read "server" directly.
+
+Three things follow from this picture:
+
+- **Information only moves right.** "Crashed" can learn about "server", but "server" can never learn that it crashed, in any block. The causal mask applies in all of them.
+- **A hop can cover any distance.** Token 50,000 can read token 1 directly, in a single block. So distance alone never calls for more blocks.
+- **Dependent steps are what need blocks.** Within one forward pass, if one lookup needs the result of another, it has to happen in a later block. More heads won't help, because they all run at once. The other way to get more steps is to write out more tokens, which the next lesson covers.
+
+| | Head | Block |
+|---|---|---|
+| **What it is** | One lookup | All the heads, then the FFN |
+| **Runs** | Side by side | One after another |
+| **More of them gives you** | More lookups at once | More steps that build on each other |
+| **In Llama 3 8B** | 32 per block | 32 |
+
+The two 32s are a coincidence. Llama 3 70B has 80 blocks with 64 query heads each.
+
+Three things are easy to mix up here:
+
+| | When it's set |
+|---|---|
+| The embedding table, and each block's matrices | In training, then frozen |
+| A token's keys and values | Computed in every block, from the token's vector at that point. So they differ from block to block, and depend on the tokens before it |
+| The KV cache | Stores those same keys and values, for every block. They can be reused as long as no earlier token changes |
+
+<Quiz lesson="transformer-primer" part="stacking" />
 
 ## From next-token predictor to assistant
 

@@ -1,0 +1,34 @@
+---
+import Figure from './Figure.astro';
+const names = ['database', 'server', 'crashed', 'it'];
+const xs = [4, 78, 152, 238], ws = [70, 70, 82, 98];
+// What each token has picked up going into each row.
+const rows = [
+  [[], [], [], []],
+  [[], ['+ database'], [], []],
+  [[], ['+ database'], ['+ database', 'server'], []],
+  [[], ['+ database'], ['+ database', 'server'], ['+ database', 'server crashed']],
+];
+const top = (r: number) => 4 + r * 96;
+const mid = (c: number) => xs[c] + ws[c] / 2;
+---
+<Figure id="hops" height={360}
+  alt="Four tokens, database, server, crashed and it, pass through three blocks. In block 1, server reads database. In block 2, crashed reads server and gets database server. In block 3, it reads crashed and gets database server crashed. Each token also carries its own vector straight down through every block."
+  caption="One possible route. Gray arrows carry each token's own vector down. Blue arrows are lookups, and each one after the first uses what the block before it wrote, so this route needs three blocks. Real models spread the work over many heads and blocks.">
+  {rows.map((row, r) => (
+    <>
+      {row.map((extra, c) => (
+        <>
+          <rect class:list={['box', { key: r === c && r > 0 }]} x={xs[c]} y={top(r)} width={ws[c]} height="58" rx="5" />
+          <text class="mid strong" x={mid(c)} y={top(r) + 18}>{names[c]}</text>
+          {extra.map((t, i) => <text class="sub mid" x={mid(c)} y={top(r) + 34 + i * 15}>{t}</text>)}
+          {r < 3 && <path class="line" d={`M${xs[c] + 10} ${top(r) + 58} V${top(r + 1) - 2}`} marker-end="url(#arrow-hops)" />}
+        </>
+      ))}
+      {r < 3 && <>
+        <path class="line key" d={`M${mid(r) + 8} ${top(r) + 58} L${mid(r + 1)} ${top(r + 1) - 2}`} marker-end="url(#arrow-key-hops)" />
+        <text class="sub end" x="336" y={top(r) + 81}>block {r + 1}</text>
+      </>}
+    </>
+  ))}
+</Figure>

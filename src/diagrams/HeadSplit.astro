@@ -1,0 +1,22 @@
+---
+import Figure from './Figure.astro';
+const heads = [['Head 1', 8], ['Head 2', 92], ['Head 32', 250]] as const;
+---
+<Figure id="heads" height={286}
+  alt="One token's vector of 4,096 numbers goes in full to each of 32 heads. Each head shrinks it to 128 numbers with its own matrices and does its own attention over this token and the earlier ones. The 32 results are joined into 4,096 numbers, mixed by the matrix W O, and become the update that is added to the token's vector."
+  caption="Attention in one block, for one token. Every head reads the whole vector, but through its own matrices, so each can look for something different. Each head also reads the earlier tokens, which aren't drawn. They all run at once.">
+  <rect class="box key" x="50" y="6" width="240" height="32" rx="5" /><text class="mid" x="170" y="27">one token’s vector: 4,096 numbers</text>
+  {heads.map(([name, x]) => (
+    <>
+      <path class="line" d={`M${x + 41} 38 V74`} marker-end="url(#arrow-heads)" />
+      <rect class="box" x={x} y="76" width="82" height="54" rx="5" />
+      <text class="mid strong" x={x + 41} y="98">{name}</text><text class="sub mid" x={x + 41} y="117">128 numbers</text>
+      <path class="line" d={`M${x + 41} 130 V164`} marker-end="url(#arrow-heads)" />
+    </>
+  ))}
+  <text class="mid" x="212" y="107">…</text>
+  <text class="sub mid" x="212" y="60">own matrices</text>
+  <rect class="box" x="8" y="166" width="324" height="32" rx="5" /><text class="mid" x="170" y="187">joined: 32 × 128 = 4,096 numbers</text>
+  <path class="line" d="M170 198 V240" marker-end="url(#arrow-heads)" /><text class="sub" x="180" y="223">mixed by W<tspan dy="3" font-size="10">O</tspan></text>
+  <rect class="box key" x="50" y="242" width="240" height="32" rx="5" /><text class="mid" x="170" y="263">update, added to the vector</text>
+</Figure>

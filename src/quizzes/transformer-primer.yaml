@@ -43,6 +43,15 @@
     - {text: "None of them", correct: true, why: "No earlier position can see the new token. Only the new position needs computing, which is what makes caching possible."}
     - {text: "Only the results in the last layer", why: "The mask applies in every layer, so earlier positions stay the same throughout."}
   source: attention
+- id: tp-a3
+  part: attention
+  prompt: Two heads in the same block both process the token "bank". What do they share?
+  options:
+    - {text: "The vector they start from", correct: true, why: "Both read the same full vector. Their matrices differ, so they can look for different things in it."}
+    - {text: "The attention weights they give", why: "Each head works out its own weights. That's the reason to have several."}
+    - {text: "Nothing, as each gets its own part of the vector", why: "A common picture, but each head reads all of the vector and shrinks it with its own matrices."}
+    - {text: "The results they find, as they run", why: "Heads in a block run at the same time and can't see each other's results."}
+  source: attention
 - id: tp-b1
   part: block
   prompt: You remove attention from every block and keep the rest. What can the model still use to predict the next token?
@@ -79,3 +88,30 @@
     - {text: "Its context window is too short", why: "The question is only a few tokens long."}
     - {text: "The causal mask hides the question", why: "The mask hides later tokens. The question comes earlier, so it's fully visible."}
   source: llama3
+- id: tp-s1
+  part: stacking
+  prompt: In "The river bank flooded", can the vector for "bank" ever pick up that it flooded?
+  options:
+    - {text: "Yes, once there are enough blocks", why: "The mask applies in every block, so depth never lets a token read a later one."}
+    - {text: "Yes, if one head looks for verbs", why: "No head can read ahead, whatever it looks for."}
+    - {text: "No, but \"flooded\" can pick up \"river bank\"", correct: true, why: "Information only moves toward later tokens, so the combined meaning builds up on \"flooded\"."}
+    - {text: "No, and so the model never connects the two", why: "It does connect them, on the later token. \"Flooded\" can read everything before it."}
+  source: attention
+- id: tp-s2
+  part: stacking
+  prompt: One lookup finds which noun "it" refers to. A second finds what happened to that noun, and needs the first one's answer. What's the least the model needs?
+  options:
+    - {text: "Two heads in the same block", why: "They'd run at the same time, so the second couldn't use the first one's answer."}
+    - {text: "One head in each of two blocks", correct: true, why: "The first block writes the answer into the vector for \"it\". The second block builds its query from that updated vector."}
+    - {text: "One head with a larger value vector", why: "A larger value carries more content, but it's still a single lookup."}
+    - {text: "As many blocks as tokens in between", why: "One hop can cover any distance. Only the number of dependent steps matters."}
+  source: attention
+- id: tp-s3
+  part: stacking
+  prompt: A model has only one block. You run "The river bank" and "The savings bank" through it. What does "bank" hand over to a token that attends to it?
+  options:
+    - {text: "The same value in both", correct: true, why: "Its value is computed from the vector coming into the block, which is still the plain embedding. \"River\" gets mixed in afterwards, so only a second block could pass it on to other tokens."}
+    - {text: "A different value, as \"river\" is mixed in first", why: "It's the other way round. Queries, keys and values are computed before any mixing in that block."}
+    - {text: "A different value, if there are enough heads", why: "Every head starts from the same plain embedding of \"bank\"."}
+    - {text: "Nothing, as one block can't do attention", why: "One block does a full round of attention. It just can't build on an earlier one."}
+  source: attention
