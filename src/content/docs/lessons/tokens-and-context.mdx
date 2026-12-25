@@ -9,7 +9,7 @@ summary:
   - You can estimate serving speed on paper. Decode is limited by how many bytes must be read per token, and prefill by how much math there is.
   - With long contexts, the KV cache overtakes the weights as the main cost. For Llama 3 8B with 8K contexts, that happens at about 15 concurrent requests.
   - Prefill and decode interfere when they share a GPU. Chunked prefill and separate GPUs are the two main fixes.
-  - An agent's total input grows with the square of its step count. Prefix caching makes the new work linear and the bill much smaller, but only if you never touch the start of the prompt.
+  - An agent's total input grows with the square of its step count. With prefix caching, the tokens processed from scratch grow only in line with the steps, and the bill is much smaller. That works only if the start of the prompt never changes.
   - Speculative decoding speeds up a single request without changing its output distribution, but helps little on a busy GPU.
 ---
 import Quiz from '../../../components/Quiz.astro';
@@ -44,7 +44,7 @@ Prefill, 10,000 tokens
   do 160 TFLOP of math     160 / 990    = 0.16 s
 ```
 
-In decode, the math takes about 0.3% of the time. That caps a single stream near **210 tokens per second**, however fast the chip computes. These are ceilings, and real systems land below them, but the ratios guide you well.
+In decode, the math takes about 0.3% of the time. That caps a single request near **210 tokens per second**, however fast the chip computes. These are upper limits, and real systems fall below them. The main conclusion still holds: for one request, reading memory takes far longer than the math.
 
 The prefill figure leaves out the attention scores, which grow with the square of the prompt. At 10,000 tokens, they add roughly 15% to 30%, depending on whether the kernel (the GPU function doing the math) skips the masked half. Somewhere between 30,000 and 60,000 tokens, they cost as much as everything else, so long prompts take longer than this estimate says.
 
@@ -85,7 +85,7 @@ That's what the main optimizations go after:
 
 ## When the two phases collide
 
-**In-flight batching**, also called continuous batching, adds and removes requests at every step, so short answers don't wait for long ones. But it creates a new problem. When a request with a long prompt joins, its prefill can hold up a step that dozens of streams were waiting on. Users see output freeze midway. The Sarathi-Serve authors measured stalls lasting several seconds.
+**In-flight batching**, also called continuous batching, adds and removes requests at every step, so short answers don't wait for long ones. But it creates a new problem. When a request with a long prompt joins, its prefill can hold up a step that dozens of other requests were waiting on. Their users see the output freeze midway. The Sarathi-Serve authors measured stalls lasting several seconds.
 
 <PrefillStall />
 
@@ -117,7 +117,7 @@ Five times the steps costs eighteen times the input. This is why long agent runs
 
 **Prefix caching** fixes most of it. If a request starts with exactly the same tokens as an earlier one, the server reuses the stored KV blocks and only processes what's new. In the 10-step example, the prefill work drops from 75,000 tokens to 12,000. TensorRT-LLM, Nvidia's library for running LLMs fast on its GPUs, does this with blocks stored in a search tree, where later requests look up the longest match.
 
-The *bill* still curves, though. Hosted APIs charge for cached tokens at a discount. Anthropic, for one, charges a tenth of the normal input price for most models. Counting cached reads at 0.1, and ignoring the small surcharge for writing to the cache:
+The *bill* still grows faster than the number of steps, though. Hosted APIs charge for cached tokens at a discount. Anthropic, for one, charges a tenth of the normal input price for most models. Counting cached reads at 0.1, and ignoring the small surcharge for writing to the cache:
 
 | Steps | No cache | Newly processed | Billed as |
 |---|---|---|---|
@@ -159,7 +159,7 @@ Caching also doesn't make long context *better*. Reused tokens still take up KV 
 
 ## Speculative decoding
 
-Decode wastes compute, so spend it on guessing. A small draft model proposes γ tokens. The large model checks them all in one pass, which costs about the same as producing one token. It accepts the longest run of good guesses and adds one token of its own.
+With few requests, decode leaves most of the GPU's compute idle. **Speculative decoding** uses it to guess ahead. A small draft model proposes γ tokens. The large model checks them all in one pass, which costs about the same as producing one token. It accepts the longest run of good guesses and adds one token of its own.
 
 The output has **exactly the same distribution** as the large model alone. Say the draft gives a token probability *q* and the large model gives it *p*. Accept it with probability min(1, *p*/*q*). On a rejection, draw a replacement in proportion to max(0, *p* − *q*).
 
@@ -171,7 +171,7 @@ Try it with three possible tokens:
 | 2 | 0.3 | 0.5 | 0.3, kept 3 times in 5 |
 | 3 | 0.1 | 0.1 | 0.1, always kept |
 
-The draft's picks survive 80% of the time. The other 20% are rejections, and only token 1 has *p* above *q*, so they all go there: 0.4 + 0.2 = 0.6. The result is exactly *p*.
+The draft's picks survive 80% of the time. The other 20% are rejected and need a replacement. Only token 1 has *p* above *q*, so the replacement is always token 1, which brings it to 0.4 + 0.2 = 0.6. The result is exactly *p*.
 
 If each guess is accepted with probability α, and one draft step costs a fraction *c* of a large step:
 
@@ -191,7 +191,7 @@ With γ = 4 and c = 0.05:
 Two things to know before you turn it on:
 
 - **It depends on predictable text.** Code, JSON and quoted passages accept many guesses. Creative writing at high temperature accepts few.
-- **It spends spare compute.** With one stream, there's plenty. On a heavily batched GPU, rejected guesses compete with other requests' work, and the gain can shrink or vanish.
+- **It spends spare compute.** With one request, there's plenty. On a heavily batched GPU, rejected guesses compete with other requests' work, and the gain can shrink or vanish.
 
 ## Final quiz
 

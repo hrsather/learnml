@@ -1,69 +1,69 @@
 - id: tf-w1
   part: warmup
-  prompt: An attention heatmap shows a head putting 90% of its weight on the word "not". What can you conclude?
+  prompt: A plot of one head's attention weights shows 90% of the weight on the word "not". What does that tell you for certain?
   options:
-    - {text: "The model understood the negation", why: "The weight shows where the head looked. What it copied from there, and whether later layers used it, is unknown."}
-    - {text: "Where the head looked, but not what it took", correct: true, why: "Weights say how much each position counts. What arrives also depends on the value vector there, which can be tiny. And by a middle layer, that position holds information from other words too."}
-    - {text: "Removing the word would change the output", why: "It might not. The head could be writing something that nothing downstream reads."}
-    - {text: "The head specializes in negation", why: "One example can't show that, and the weight doesn't reveal what the head does with it."}
+    - {text: "The model understood the negation", why: "The weight only shows where the head read from. It doesn't show what the head copied, or whether later layers used it."}
+    - {text: "Only that the head read mostly from \"not\"", correct: true, why: "The weight says where the head read from, but not what it copied. That also depends on the value vector, which can be close to zero. In later layers, the vector at \"not\" also holds information from other words."}
+    - {text: "The output would change if you removed the word", why: "It might not. The value could be close to zero, or no later layer might use what this head wrote."}
+    - {text: "The head's role in the model is to detect negation", why: "One example can't show a head's role, and the weight doesn't say what the head does with the word."}
   source: value-norms
 - id: tf-w2
   part: warmup
   prompt: In a Llama-style 8B model, where are most of the parameters?
   options:
-    - {text: "The query, key, value and output projections", why: "These come to about 42M per block, against about 176M in the feed-forward network."}
+    - {text: "The attention matrices", why: "These come to about 42M per block, against about 176M in the feed-forward network."}
     - {text: "The feed-forward networks", correct: true, why: "They hold about 81% of each block."}
     - {text: "The token embeddings", why: "With a 128K vocabulary, the input and output matrices are about 1B of the 8B."}
-    - {text: "They're spread evenly across all parts", why: "The split is lopsided. Attention gets the attention, but not the parameters."}
+    - {text: "They're spread evenly across all parts", why: "The split is very uneven. The feed-forward networks hold about four times as many parameters as attention."}
   source: llama3
 - id: tf-c1
   part: circuits
-  prompt: Why can't a one-layer transformer form an induction head?
+  prompt: An induction head continues repeated patterns. If "A B" appeared earlier, it predicts "B" the next time it sees "A". Why does this take at least two layers?
   options:
-    - {text: "One layer has too few heads", why: "More heads in the same layer wouldn't help, because they can't read each other's output."}
-    - {text: "The second head needs what the first one wrote", correct: true, why: "Its keys must already say which token came before. An earlier layer has to write that into the stream."}
-    - {text: "One layer has no positional information", why: "Position can be available in a one-layer model. What's missing is composition."}
-    - {text: "A single softmax can't be sharp enough", why: "One head can attend very sharply. The trouble is that it has nothing to match on yet."}
+    - {text: "One layer doesn't have enough heads", why: "More heads in the same layer wouldn't help, because they can't read each other's output."}
+    - {text: "It relies on a note written by a head in an earlier layer", correct: true, why: "It searches for the token that came after \"A\". That only works if an earlier layer has already marked \"B\" as following \"A\"."}
+    - {text: "One layer has no information about token positions", why: "A one-layer model can have positions. What it can't do is build one head's search on another head's output."}
+    - {text: "One layer's attention weights can't be focused enough", why: "A head in a single layer can put nearly all its weight on one token. Here, it has no way to know which token to choose."}
   source: induction
 - id: tf-m1
   part: modern
-  prompt: To run an endless chat, you keep only the latest 4,096 tokens in the KV cache. Quality collapses as soon as the first tokens are dropped, although they said nothing useful. Why?
+  prompt: To run an endless chat, you keep only the latest 4,096 tokens in the KV cache. Quality collapses as soon as the first few tokens are dropped, although their text wasn't important. Why?
   options:
-    - {text: "The positions no longer start from zero", why: "RoPE depends on relative distance, so a shifted start is not what breaks it."}
-    - {text: "Idle heads were parking their weight there", correct: true, why: "Softmax weights must add up to 1, so unused weight goes to the first tokens. Remove them and every head's distribution shifts."}
-    - {text: "The system prompt was lost", why: "That can hurt too, but it isn't the cause. The paper swapped the first four tokens for line breaks and kept them in the cache, and quality came back."}
-    - {text: "The cache became fragmented", why: "Fragmentation wastes memory. It doesn't change the output."}
+    - {text: "The positions in the cache no longer start at zero", why: "RoPE depends on the distance between tokens, not on where the count starts."}
+    - {text: "Heads with nothing useful to read put their weight on those tokens", correct: true, why: "A head's weights must add up to 1, so a head with nothing to read still has to put its weight somewhere. Models learn to use the first tokens for that. Without them, the weight lands on other tokens and distorts the result."}
+    - {text: "The model lost facts that were only stated in those tokens", why: "Their content wasn't the cause. When researchers swapped the first four tokens for line breaks and kept those in the cache, quality came back."}
+    - {text: "The cache has gaps in memory where those tokens used to be", why: "Gaps can waste memory, but they don't change what the model computes."}
   source: attention-sinks
 - id: tf-d1
   part: depth
-  prompt: A classifier prompt asks whether service A depends on service F, given 40 "X calls Y" facts, and allows only "yes" or "no". Accuracy falls as the chains get longer. What's the best explanation?
+  prompt: A prompt lists 40 facts such as "service X calls service Y". It asks whether service A depends on service F, and allows only "yes" or "no" as the reply. Accuracy falls as the chain of calls from A to F gets longer. What explains this best?
   options:
-    - {text: "The facts don't fit in the context window", why: "Forty short facts is a tiny prompt."}
-    - {text: "One pass has too few steps for long chains", correct: true, why: "This is reachability in a directed graph. The theorem covers inputs that keep growing, so it doesn't prove failure at 40 facts, but it fits errors that rise with chain length. Allow reasoning tokens, or traverse the graph in code."}
-    - {text: "The temperature is too high", why: "Randomness would add errors at every length, not mostly on long chains."}
-    - {text: "The model hasn't seen these service names", why: "The names are all in the prompt. The difficulty tracks the number of hops."}
+    - {text: "The facts don't fit in the context window", why: "Forty short facts make a tiny prompt."}
+    - {text: "One forward pass has too few steps to follow long chains", correct: true, why: "Following a chain takes steps that build on each other, and the number of layers is fixed. The theory is about inputs that keep growing, so it doesn't prove failure at 40 facts, but it fits this pattern. Let the model reason before it answers, or follow the chain in code."}
+    - {text: "The temperature is high enough to add random errors", why: "Randomness would cause errors on short chains too, not mostly on long ones."}
+    - {text: "The model has never seen these service names before", why: "Unfamiliar names would hurt at every length. Here, the errors grow with the length of the chain."}
   source: cot-power
 - id: tf-f1
   part: final
-  prompt: FlashAttention is several times faster than a naive implementation. What does it give up?
+  prompt: FlashAttention computes attention several times faster than a simple implementation. What does it give up to get that speed?
   options:
-    - {text: "Accuracy, since it skips small attention scores", why: "That describes sparse or approximate attention. This one is exact."}
-    - {text: "Nothing in the result, which is exact", correct: true, why: "It reorders the work into tiles so less data moves between slow and fast memory. The math is the same."}
-    - {text: "The ability to use a causal mask", why: "Masks work normally with it."}
-    - {text: "Precision, since it runs in 8-bit", why: "It doesn't depend on lower precision. The speed comes from moving less data."}
+    - {text: "Accuracy, since it skips small attention scores", why: "That describes approximate attention. FlashAttention computes every score that a simple implementation would."}
+    - {text: "Nothing, since it does the same math in a different order", correct: true, why: "It works in tiles that fit in the GPU's small, fast memory. That cuts the time spent moving data, and the result is still exact."}
+    - {text: "Flexibility, since it can't apply a causal mask", why: "Causal masks work normally with it."}
+    - {text: "Precision, since it rounds numbers to 8 bits", why: "It doesn't lower the precision. The speed comes from moving less data."}
   source: flash-attention
 - id: tf-f2
   part: final
-  prompt: Mixtral has 47B parameters and uses 13B per token. Compared with a dense 13B model at the same precision, what does serving it take?
+  prompt: Mixtral has 47B parameters and uses 13B per token. How much compute and memory does serving it take, compared with a 13B model that uses all its parameters for every token? Both use the same precision.
   options:
     - {text: "Similar compute and similar memory", why: "Compute is similar, but every expert has to be loaded, because any token might need any of them."}
     - {text: "Similar compute and far more memory", correct: true, why: "The router can pick any expert, so all 47B parameters must be ready even though each token uses 13B."}
-    - {text: "Far more compute and similar memory", why: "It's the other way round."}
+    - {text: "Far more compute and similar memory", why: "It's the reverse. Each token uses only 13B parameters, so compute is similar. All 47B have to be loaded, so memory is much higher."}
     - {text: "Far more compute and far more memory", why: "Only two of eight experts run per token, so compute stays close to the 13B model."}
   source: mixtral
 - id: tf-f3
   part: final
-  prompt: You rotate a query and a key with RoPE, then move both 100 positions later. What happens to their score?
+  prompt: RoPE rotates each query and key by an angle that depends on its position. You move one query and one key 100 positions later each. What happens to their score, the dot product of the two?
   options:
     - {text: "It stays the same", correct: true, why: "Both rotate by the same extra angle, which cancels in the dot product. Only the distance between them counts."}
     - {text: "It shrinks, since later positions decay", why: "Absolute position cancels out. The score can only change if the gap changes."}

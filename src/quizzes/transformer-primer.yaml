@@ -1,20 +1,20 @@
 - id: tp-w1
   part: warmup
-  prompt: You ask an LLM a question. Which of these is changed by its reading your prompt?
+  prompt: You correct an LLM's mistake, and it gets the answer right for the rest of the chat. Then you start a new chat, in an app with no memory feature, and it makes the same mistake. Why?
   options:
-    - {text: "Its weights, slightly", why: "Weights only change during training. They're frozen while the model runs."}
-    - {text: "Only the numbers computed for this input", correct: true, why: "The prompt affects the activations for this run. Once it ends, the model is exactly as it was."}
-    - {text: "Its vocabulary, if you use new words", why: "The vocabulary is fixed before training. New words are split into known pieces."}
-    - {text: "A built-in memory of past questions", why: "The model has none. If a chat app remembers, it's because old text was put back in the prompt."}
+    - {text: "The correction changed its weights too little", why: "Using a model doesn't change its weights at all. They only change in training."}
+    - {text: "The correction was only in the first chat's text", correct: true, why: "The model works from the text of the current chat, so the correction helped while it was there. The weights never changed, so a new chat starts with the same model as before."}
+    - {text: "The correction was erased when its weights were reset", why: "There was nothing to reset. The weights were the same before, during and after the chat."}
+    - {text: "The correction has to be repeated before it learns", why: "Repeating it adds more text to that chat. It still doesn't change the model."}
   source: nv-inference
 - id: tp-w2
   part: warmup
-  prompt: A training text has 1,000 tokens. Roughly how many next-token predictions does an LLM learn from in one pass over it?
+  prompt: "LLMs are trained to predict the next token, which is a word or a piece of a word. A training text has 1,000 tokens. Roughly how many predictions does the model learn from in one pass over it?"
   options:
-    - {text: "One, for the final token", why: "That's how it's used when writing. In training, every position makes a prediction."}
-    - {text: "About 1,000, one per position", correct: true, why: "Each position predicts the token after it, all in the same pass. Each position is blocked from seeing later tokens, so it can't cheat."}
-    - {text: "About 128,000, one per vocabulary entry", why: "Each prediction is a distribution over the whole vocabulary, but that counts as one prediction."}
-    - {text: "About a million, one per pair of tokens", why: "Attention computes a score for each pair. Those are steps inside the model, not predictions."}
+    - {text: "One, for the token after the text ends", why: "That's the only prediction you need when generating text. In training, the model makes one at every position."}
+    - {text: "About 1,000, one at each position", correct: true, why: "At each position, the model predicts the token that follows, all in the same pass. It's blocked from seeing later tokens, so it can't just copy the answer."}
+    - {text: "About 128,000, one for each token it knows", why: "Each prediction does give a probability to every token the model knows, but that still counts as one prediction."}
+    - {text: "About a million, one for each pair of tokens", why: "The model does compare tokens in pairs internally. Those comparisons are steps toward a prediction, not predictions."}
   source: attention
 - id: tp-o1
   part: output
@@ -27,39 +27,39 @@
   source: attention
 - id: tp-a1
   part: attention
-  prompt: In the worked example, you double the value vector of "server" and change nothing else. What happens?
+  prompt: While updating "it", attention gives "server" a weight of 0.73. You double the value vector of "server" and change nothing else. What happens to that weight, and to the result for "it"?
   options:
-    - {text: "Its weight goes up, and so does the output", why: "Weights come from queries and keys. Values don't affect them."}
-    - {text: "Its weight stays at 0.73, and the output changes", correct: true, why: "The value sets what is passed on, not how much is taken. The same share of a bigger vector is a bigger contribution."}
-    - {text: "Nothing, since softmax normalizes it away", why: "Softmax acts on the scores. The values are multiplied in afterwards."}
-    - {text: "The other weights shrink to compensate", why: "Weights only trade off against each other when the scores change."}
+    - {text: "The weight goes up, and the result changes", why: "The result does change, but the weight doesn't. Weights come from queries and keys, never from values."}
+    - {text: "The weight stays at 0.73, and the result changes", correct: true, why: "The result is a sum of weight × value. The weight is the same, but the vector it multiplies is twice as big, so \"server\" contributes twice as much."}
+    - {text: "The weight stays at 0.73, and the result stays the same", why: "Softmax normalizes the scores, not the values. The values are multiplied in afterwards, so a bigger value does change the result."}
+    - {text: "The weight goes down, and the result stays the same", why: "Nothing shrinks to make up for a bigger value. The weight would only change if a query or key changed."}
   source: attention
 - id: tp-a2
   part: attention
-  prompt: You append one token to a 500-token context. Which existing results have to be recomputed?
+  prompt: An LLM with a causal mask has processed 500 tokens. You add one more at the end. For which of the first 500 tokens must it recompute the vectors?
   options:
-    - {text: "All 500 positions, in every layer", why: "The causal mask stops earlier positions from reading the new token, so they can't change."}
-    - {text: "Only the position just before it", why: "That position can't read later tokens either."}
-    - {text: "None of them", correct: true, why: "No earlier position can see the new token. Only the new position needs computing, which is what makes caching possible."}
-    - {text: "Only the results in the last layer", why: "The mask applies in every layer, so earlier positions stay the same throughout."}
+    - {text: "All 500, in every block", why: "The causal mask stops earlier tokens from reading the new one, so their vectors can't change."}
+    - {text: "Only token 500, the one just before it", why: "Token 500 can't read later tokens either, so its vectors stay the same."}
+    - {text: "None of them", correct: true, why: "No earlier token can read the new one, so all their vectors stay the same. That's why a server can store results and compute only the new token's."}
+    - {text: "All 500, but only in the last block", why: "The mask applies in every block, including the last, so nothing changes for earlier tokens in any of them."}
   source: attention
 - id: tp-a3
   part: attention
-  prompt: Two heads in the same block both process the token "bank". What do they share?
+  prompt: Two attention heads in the same block both process the token "bank". Which of these is the same for both heads?
   options:
-    - {text: "The vector they start from", correct: true, why: "Both read the same full vector. Their matrices differ, so they can look for different things in it."}
-    - {text: "The attention weights they give", why: "Each head works out its own weights. That's the reason to have several."}
-    - {text: "Nothing, as each gets its own part of the vector", why: "A common picture, but each head reads all of the vector and shrinks it with its own matrices."}
-    - {text: "The results they find, as they run", why: "Heads in a block run at the same time and can't see each other's results."}
+    - {text: "The input vector for \"bank\"", correct: true, why: "Both heads read the same full vector. Each has its own query matrix, so each can look for something different."}
+    - {text: "The attention weights they compute", why: "Each head computes its own weights. That's the reason to have several."}
+    - {text: "The result they each produce", why: "Each head produces its own result. The results are only combined after all the heads have finished."}
+    - {text: "None, since each reads a different slice of the vector", why: "This is a common misunderstanding. Each head reads the whole vector and shrinks it with its own matrices."}
   source: attention
 - id: tp-b1
   part: block
-  prompt: You remove attention from every block and keep the rest. What can the model still use to predict the next token?
+  prompt: You remove attention from every block and keep everything else. Which tokens in the context can still affect the prediction of the next one?
   options:
-    - {text: "The whole context, but less accurately", why: "Nothing else in a block moves information between positions."}
-    - {text: "Only the token at that position", correct: true, why: "The feed-forward network sees one position at a time, so nothing from other tokens can reach the prediction. In models that add position inside attention, position is lost too."}
-    - {text: "The last few tokens, through the residual line", why: "The residual line carries each position's own vector. It doesn't link positions."}
-    - {text: "Nothing, so predictions become random", why: "Knowing the current token still helps a lot. It's enough to learn which words often follow which."}
+    - {text: "All of them, but less accurately", why: "Attention is the only part that moves information between tokens. Without it, earlier tokens have no effect at all."}
+    - {text: "Only the most recent one", correct: true, why: "The next token is predicted from the vector of the most recent one. The feed-forward network works on each vector separately, so nothing from other tokens can reach it."}
+    - {text: "The last few, through the residual connections", why: "A residual connection adds a token's own vector back to itself. It doesn't link different tokens."}
+    - {text: "None of them, so predictions become random", why: "The model still sees the most recent token. That's enough to learn which words often follow which."}
   source: attention
 - id: tp-f1
   part: final
@@ -72,12 +72,12 @@
   source: llama3
 - id: tp-f2
   part: final
-  prompt: Why does each token need separate key and value vectors, rather than one vector for both?
+  prompt: In attention, each token has a key vector and a separate value vector. Why not use one vector for both?
   options:
-    - {text: "To double the memory available to attention", why: "It does store more numbers, but that's a cost and not the reason."}
-    - {text: "Being findable and being useful are different jobs", correct: true, why: "\"Server\" might be matched because it's a singular noun, yet pass on that it's the thing that crashed."}
-    - {text: "Softmax can't be applied to a single vector", why: "Softmax is applied to scores, and you could compute those with a shared vector."}
-    - {text: "One is used in training and the other when running", why: "Both are used in both."}
+    - {text: "Two vectors let attention remember twice as much", why: "Separate vectors do take more memory, but that's a cost, not the reason."}
+    - {text: "What makes a token match can differ from what it should pass on", correct: true, why: "\"Server\" might match a query because it's a singular noun, but the useful thing to pass on is that it's what crashed. Separate vectors let the model learn each job separately."}
+    - {text: "Softmax needs two vectors per token to produce weights", why: "Softmax works on scores, and each score comes from a query and a key. The value isn't involved."}
+    - {text: "The key is used in training and the value when generating text", why: "Both are used in training and when generating text."}
   source: attention
 - id: tp-f3
   part: final
@@ -90,28 +90,28 @@
   source: llama3
 - id: tp-s1
   part: stacking
-  prompt: In "The river bank flooded", can the vector for "bank" ever pick up that it flooded?
+  prompt: An LLM with a causal mask reads "The river bank flooded". Can the vector for "bank" take in information from "flooded" in any block?
   options:
-    - {text: "Yes, once there are enough blocks", why: "The mask applies in every block, so depth never lets a token read a later one."}
-    - {text: "Yes, if one head looks for verbs", why: "No head can read ahead, whatever it looks for."}
-    - {text: "No, but \"flooded\" can pick up \"river bank\"", correct: true, why: "Information only moves toward later tokens, so the combined meaning builds up on \"flooded\"."}
-    - {text: "No, and so the model never connects the two", why: "It does connect them, on the later token. \"Flooded\" can read everything before it."}
+    - {text: "Yes, if the model has enough blocks", why: "The mask applies in every block, so adding blocks never lets a token read a later one."}
+    - {text: "Yes, if one of the heads looks for verbs", why: "The mask applies to every head, whatever it looks for."}
+    - {text: "No, but \"flooded\" can take in information from \"bank\"", correct: true, why: "Information only moves from earlier tokens to later ones. So the vector for \"flooded\" is where the model can combine the two."}
+    - {text: "No, so the model can't connect the two words", why: "It can connect them in the vector for \"flooded\", which can read everything before it."}
   source: attention
 - id: tp-s2
   part: stacking
-  prompt: One lookup finds which noun "it" refers to. A second finds what happened to that noun, and needs the first one's answer. What's the least the model needs?
+  prompt: A model has to find which noun "it" refers to, then use that answer to look up what happened to the noun. What's the smallest setup that can do both in one forward pass?
   options:
-    - {text: "Two heads in the same block", why: "They'd run at the same time, so the second couldn't use the first one's answer."}
-    - {text: "One head in each of two blocks", correct: true, why: "The first block writes the answer into the vector for \"it\". The second block builds its query from that updated vector."}
-    - {text: "One head with a larger value vector", why: "A larger value carries more content, but it's still a single lookup."}
-    - {text: "As many blocks as tokens in between", why: "One hop can cover any distance. Only the number of dependent steps matters."}
+    - {text: "Two heads in the same block", why: "Heads in a block run at the same time, so the second lookup couldn't use the first one's answer."}
+    - {text: "One head in each of two blocks", correct: true, why: "The first block adds its answer to the vector for \"it\". The second block builds its query from that updated vector."}
+    - {text: "One head with a longer value vector", why: "A longer value can carry more information, but one head still does only one lookup per block."}
+    - {text: "One block for each token in between", why: "A single lookup can reach any earlier token. What matters is how many lookups depend on each other, which is two here."}
   source: attention
 - id: tp-s3
   part: stacking
-  prompt: A model has only one block. You run "The river bank" and "The savings bank" through it. What does "bank" hand over to a token that attends to it?
+  prompt: A model has only one block. You give it "The river bank" and, separately, "The savings bank". Is the value vector for "bank" the same in both?
   options:
-    - {text: "The same value in both", correct: true, why: "Its value is computed from the vector coming into the block, which is still the plain embedding. \"River\" gets mixed in afterwards, so only a second block could pass it on to other tokens."}
-    - {text: "A different value, as \"river\" is mixed in first", why: "It's the other way round. Queries, keys and values are computed before any mixing in that block."}
-    - {text: "A different value, if there are enough heads", why: "Every head starts from the same plain embedding of \"bank\"."}
-    - {text: "Nothing, as one block can't do attention", why: "One block does a full round of attention. It just can't build on an earlier one."}
+    - {text: "Yes, since values are computed before attention mixes in other tokens", correct: true, why: "The value comes from the vector entering the block, which is still the plain embedding of \"bank\". Only a second block could compute a value that already includes \"river\" or \"savings\"."}
+    - {text: "No, since attention mixes in \"river\" or \"savings\" first", why: "The order is the reverse. A block computes queries, keys and values first, and mixes tokens afterwards."}
+    - {text: "No, since each head computes its own value vector", why: "Heads do have different values from each other. But any given head starts from the same embedding of \"bank\" both times, so it gets the same value."}
+    - {text: "Yes, since one block can't move information between tokens", why: "One block does move information between tokens. It just happens after the values are computed."}
   source: attention

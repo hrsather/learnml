@@ -21,7 +21,7 @@ import ConstrainedPaths from '../../../diagrams/ConstrainedPaths.astro';
 
 At each step, the model gives every token in its vocabulary a raw score, or **logit**, and softmax turns those into probabilities. You then have to pick one. Drawing at random according to those probabilities is **sampling**, and the settings below change the odds.
 
-**Temperature** divides the logits by *T* before the softmax. The cleanest way to see it is that it raises the ratio between any two tokens' probabilities to the power 1/*T*. Take two tokens at 0.50 and 0.30, a ratio of 1.67:
+**Temperature** divides the logits by *T* before the softmax. The effect is to raise the ratio between any two tokens' probabilities to the power 1/*T*. Take two tokens at 0.50 and 0.30, a ratio of 1.67:
 
 | T | Ratio becomes |
 |---|---|
@@ -37,7 +37,7 @@ The order never changes, so temperature can't make the model prefer a different 
 - **Top-p** keeps the smallest set whose probabilities reach *p*.
 - **Min-p** keeps every token at least some fraction as likely as the top one.
 
-Top-p and min-p come apart when the model is unsure. Suppose the top token has a probability of 0.05 and the rest is spread thin. Top-p of 0.9 has to keep adding tokens until it reaches 90%, which goes deep into the tail. Min-p of 0.1 keeps only tokens above 0.005. When the top token is at 0.9, that same min-p setting raises its cutoff to 0.09. The min-p authors report the largest gains at high temperature, which flattens the distribution and is where top-p lets in the most junk.
+Top-p and min-p behave very differently when the model is unsure. Suppose the top token has a probability of 0.05 and the rest is spread thin. Top-p of 0.9 has to keep adding tokens until it reaches 90%, which goes deep into the tail. Min-p of 0.1 keeps only tokens above 0.005. When the top token is at 0.9, that same min-p setting raises its cutoff to 0.09. The min-p authors report the largest gains at high temperature, which flattens the distribution and is where top-p lets in the most junk.
 
 Those gains are disputed. A 2025 reanalysis of the paper's own data found that min-p didn't beat the older samplers in human ratings, nor on benchmarks once every sampler got the same amount of tuning. The arithmetic above is sound. Whether it gives better text is unsettled, so test it before switching.
 
@@ -53,7 +53,7 @@ Greedy decoding has no randomness, so the same prompt should give the same outpu
 
 Thinking Machines Lab sampled Qwen3-235B 1,000 times at temperature 0 with one prompt. They got **80 different completions**. All of them matched for the first 102 tokens. At the 103rd, 992 wrote that Feynman was born in "Queens, New York" and 8 wrote "New York City".
 
-The common explanation is that GPUs add numbers in an unpredictable order, and floating-point addition depends on order: `(0.1 + 1e20) − 1e20` is 0, but `0.1 + (1e20 − 1e20)` is 0.1. The second half is true, but the forward pass in most servers is actually repeatable, *if you run the same batch again*. The real cause is that the **kernels**, the GPU functions that do operations like matrix multiplication, **aren't batch-invariant**. They split work into pieces sized to the batch, so a different batch size adds the same numbers in a different grouping, and the last few bits change. Your batch size depends on who else is using the server. When two tokens are nearly tied, a tiny difference flips the choice, and everything after it diverges.
+The common explanation is that GPUs add numbers in an unpredictable order, and floating-point addition depends on order: `(0.1 + 1e20) − 1e20` is 0, but `0.1 + (1e20 − 1e20)` is 0.1. Floating-point addition does depend on order, but the forward pass in most servers is actually repeatable, *if you run the same batch again*. The real cause is that the **kernels**, the GPU functions that do operations like matrix multiplication, **aren't batch-invariant**. They split work into pieces sized to the batch, so a different batch size adds the same numbers in a different grouping, and the last few bits change. Your batch size depends on who else is using the server. When two tokens are nearly tied, a tiny difference flips the choice, and everything after it diverges.
 
 With batch-invariant kernels, all 1,000 completions were identical. It costs speed. In their test, 1,000 requests took 26 seconds normally and 42 with the better of two unpolished deterministic versions.
 
@@ -86,7 +86,7 @@ NIM, Nvidia's packaged model servers, exposes this as JSON schemas, regular expr
 
 ### What it does to the distribution
 
-You'd hope that constrained decoding gives you what the model *would* have said, limited to valid outputs. It doesn't. It fixes each step on its own, with no idea where a choice leads.
+You'd hope that constrained decoding gives you what the model *would* have said, limited to valid outputs. It doesn't. It checks one token at a time, and doesn't look at where that token leads.
 
 Say both A and B are allowed as the first token:
 
@@ -95,7 +95,7 @@ Say both A and B are allowed as the first token:
 | A | 0.90 | 0.01 | 0.009 |
 | B | 0.10 | 1.00 | 0.100 |
 
-Among valid outputs, the model prefers B: 0.100 out of 0.109, or **92%**. But constrained decoding picks A **90%** of the time, because A is legal at that moment. It's then forced down a path the model considers unlikely, and it returns well-formed output that's probably poor.
+Among valid outputs, the model prefers B: 0.100 out of 0.109, or **92%**. But constrained decoding picks A **90%** of the time, because A is legal at that moment. The model then has to finish validly from A, which it considers unlikely. The output is well-formed, but probably poor.
 
 <ConstrainedPaths />
 

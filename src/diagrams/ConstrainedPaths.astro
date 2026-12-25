@@ -7,7 +7,7 @@ const paths = [
 ---
 <Figure id="paths" height={256}
   alt="Two possible first tokens. A has probability 0.90 but only 1 percent of its continuations are valid, giving 0.009. B has probability 0.10 and all its continuations are valid, giving 0.100. The model's share among valid outputs is 8 percent for A and 92 percent for B, but constrained decoding picks A 90 percent of the time."
-  caption="The mask only checks whether a token is legal now, and both are. It can't see that the model would rarely finish A in a valid way, so it often forces the model onto an unlikely path.">
+  caption="The mask only checks whether a token is legal now, and both are. It can't see that the model would rarely finish A in a valid way, so it often forces the model onto an unlikely path. The bottom two rows compare each token's share of the model's valid outputs with how often constrained decoding picks it.">
   <text class="sub mid" x="102" y="14">first token</text><text class="sub mid" x="208" y="14">the rest</text><text class="sub mid" x="300" y="14">valid prob.</text>
   <circle class="box" cx="16" cy="102" r="8" />
   {paths.map((q) => (

@@ -1,20 +1,20 @@
 - id: tc-w1
   part: warmup
-  prompt: You run one stream of an 8B model and swap in a GPU with twice the compute and the same memory bandwidth. What happens to tokens per second?
+  prompt: An 8B model writes a reply for one user at a time. You move it to a GPU with twice the compute but the same memory bandwidth. What happens to the writing speed, in tokens per second?
   options:
-    - {text: "It roughly doubles", why: "The math is a tiny part of each decode step, so speeding it up saves almost nothing."}
-    - {text: "It barely changes", correct: true, why: "Single-stream decode is limited by reading weights from memory, and that takes just as long as before."}
-    - {text: "It improves by about half", why: "That would need compute to be a large share of the step. For one stream, it's well under 1%."}
-    - {text: "It drops, because of extra overhead", why: "Nothing about faster math slows the memory reads."}
+    - {text: "It roughly doubles", why: "That would need math to be the slow part. For one user, the math is a tiny part of the time per token."}
+    - {text: "It barely changes", correct: true, why: "For each token, the GPU has to read all the model's weights from memory. That takes nearly all the time, and it's no faster than before."}
+    - {text: "It improves by about half", why: "That would need math to take about two thirds of the time. For one user, it takes well under 1%."}
+    - {text: "It drops slightly", why: "Faster math doesn't slow anything down. The memory reads take as long as before."}
   source: nv-inference
 - id: tc-w2
   part: warmup
-  prompt: An agent has 3,000 tokens of fixed instructions and adds 1,000 tokens per step. Without caching, how does its total input over 50 steps compare with 10?
+  prompt: An agent resends its whole history to the model at every step. It starts with 3,000 tokens of fixed instructions, and each step adds 1,000 tokens. How much more input does a 50-step run send in total than a 10-step run?
   options:
-    - {text: "About 5 times", why: "That would be true if each step's input stayed the same size. Here it keeps growing."}
-    - {text: "About 18 times", correct: true, why: "Each step resends everything before it: 1,375,000 tokens against 75,000. The history part grows with the square of the step count."}
-    - {text: "About 25 times", why: "That's the limit for a purely quadratic cost. The fixed instructions add a part that only grows linearly."}
-    - {text: "About 50 times", why: "The growth depends on the ratio between the two runs, not on the step count alone."}
+    - {text: "About 5 times as much", why: "That would be true if every step sent the same amount. Here, each step sends more than the last."}
+    - {text: "About 18 times as much", correct: true, why: "The totals are 1,375,000 and 75,000 tokens. The history part grows with the square of the number of steps."}
+    - {text: "About 27 times as much", why: "That's how much the history part grows by itself. The fixed instructions grow only 5 times, which pulls the total down."}
+    - {text: "About 50 times as much", why: "Even the history part, which grows fastest, is only about 27 times bigger."}
   source: nv-inference
 - id: tc-k1
   part: cache
@@ -27,12 +27,12 @@
   source: gqa
 - id: tc-a1
   part: agents
-  prompt: To save tokens, an agent only includes the tool definitions relevant to each step, at the top of the prompt. Costs go up. Why?
+  prompt: To send fewer tokens, an agent lists only the tools it needs for the current step. The list is at the top of the prompt and changes from step to step. Costs go up instead of down. Why?
   options:
-    - {text: "The model makes more tool-calling mistakes", why: "Fewer tools often helps accuracy. The cost comes from somewhere else."}
-    - {text: "Each change breaks the prefix match", correct: true, why: "The definitions sit at the front, so changing them forces the whole conversation to be processed again."}
-    - {text: "Tool definitions can't be cached", why: "They cache well, as long as they stay the same."}
-    - {text: "Choosing the tools needs an extra model call", why: "It might, but that call is small next to re-reading the whole history at each step."}
+    - {text: "The model makes more mistakes when calling tools", why: "A shorter list of tools often helps accuracy. The extra cost comes from reprocessing the prompt."}
+    - {text: "Each change to the list stops the cached prompt being reused", correct: true, why: "A cache is reused only up to the first token that differs. The list is at the top, so changing it means processing the whole conversation again at full price."}
+    - {text: "Tool definitions can't be stored in the prompt cache", why: "They can be cached like any other text, as long as they stay the same."}
+    - {text: "Choosing the tools for each step takes an extra model call", why: "It might, but a small call costs little next to processing the whole history again at each step."}
   source: trt-kv
 - id: tc-f1
   part: final
@@ -40,7 +40,7 @@
   options:
     - {text: "Long prompts being prefilled on the same GPU", correct: true, why: "A big prefill can hold up a step that every active stream is waiting on. Chunking it, or moving it to other GPUs, fixes this."}
     - {text: "A KV cache that is too fragmented", why: "Fragmentation limits how many requests fit. It doesn't cause pauses midway."}
-    - {text: "A draft model rejecting too many guesses", why: "That slows the average pace. Even with every guess rejected, each pass still yields a token."}
+    - {text: "A draft model making too many wrong guesses", why: "That slows the average pace. Even with every guess rejected, each pass still yields a token."}
     - {text: "Too few KV heads in the model", why: "Fewer KV heads makes decode faster, if anything."}
   source: sarathi
 - id: tc-f2
@@ -54,16 +54,16 @@
   source: speculative
 - id: tc-f3
   part: final
-  prompt: Your target is a first token within a second and 50 ms per token after that. Server A peaks at 3,000 tokens per second, but only meets the target up to 4 requests per second. Server B peaks at 2,400 and meets it up to 6. Which suits a chat app?
+  prompt: Your chat app needs the first token within 1 second, and each later token within 50 ms. Server A can produce 3,000 tokens per second, but it meets those targets only up to 4 requests per second. Server B can produce 2,400, and meets them up to 6. Which should you choose?
   options:
     - {text: "Server A, since it produces more tokens", why: "Tokens that arrive after the deadline count for throughput but not for goodput."}
     - {text: "Server B, since it serves more requests on time", correct: true, why: "Goodput is the highest request rate that still meets your latency targets."}
     - {text: "Server A, with extra requests waiting in a queue", why: "Time in the queue counts toward the wait for the first token, so those requests miss the target."}
-    - {text: "They're equal once batch sizes match", why: "Two systems can use the same batch size and still schedule work very differently."}
+    - {text: "Either one, as long as their batch sizes match", why: "Two systems can use the same batch size and still schedule work very differently."}
   source: distserve
 - id: tc-s1
   part: serving
-  prompt: Fifty requests decode together in almost the same time per step as one, ignoring KV cache. Why?
+  prompt: A GPU can write the next token for 50 requests in almost the same time as for one. Assume the contexts are short, so the KV cache is small. Why does this work?
   options:
     - {text: "The GPU splits its memory bandwidth 50 ways", why: "That would make each request slower. They share one read rather than splitting it."}
     - {text: "One read of the weights serves all of them", correct: true, why: "Reading the weights is nearly the whole cost of a step, and the same weights multiply every request's vectors. The extra math is small by comparison."}
@@ -72,16 +72,16 @@
   source: nv-inference
 - id: tc-c1
   part: scheduling
-  prompt: You switch on chunked prefill and halve the chunk size. What do you expect?
+  prompt: A server uses chunked prefill, and you halve the chunk size. What happens to the pauses in replies already being written, and to the first token of a new request with a long prompt?
   options:
-    - {text: "Shorter pauses, and a later first token for new requests", correct: true, why: "Each chunk holds up running streams for less time, but a long prompt now needs more turns before it can answer."}
-    - {text: "Shorter pauses, and an earlier first token for new requests", why: "The pauses do shrink. But the prompt is spread over more steps, so its first token comes later."}
-    - {text: "Longer pauses, and a later first token for new requests", why: "Smaller chunks mean less work between decode steps, so pauses get shorter."}
-    - {text: "No change, since the total work is the same", why: "The total is about the same. What changes is who waits, and for how long."}
+    - {text: "The pauses get shorter, and the first token comes later", correct: true, why: "Each chunk holds up the other replies for less time. But the long prompt now takes more steps to get through, so its first token comes later."}
+    - {text: "The pauses get shorter, and the first token comes sooner", why: "The pauses do get shorter. But the prompt is now spread over more steps, so its first token comes later."}
+    - {text: "The pauses get longer, and the first token comes later", why: "The first token does come later. But smaller chunks mean less work between decode steps, so the pauses get shorter."}
+    - {text: "Neither changes, since the total work is the same", why: "The total is about the same, but the order changes. That affects how long each request waits."}
   source: sarathi
 - id: tc-a2
   part: agents
-  prompt: An agent can clear 40,000 old tokens that have 20,000 tokens after them. Cached reads cost a tenth of the normal price. It expects one more step. On cost alone, should it clear?
+  prompt: An agent's prompt is cached, and cached tokens cost a tenth of the normal price. It could clear 40,000 tokens of old tool results, which have 20,000 tokens of newer history after them. It expects to need one more step. On cost alone, should it clear them?
   options:
     - {text: "Yes, since 40,000 is more than 20,000", why: "The two are priced differently. The 20,000 would be re-read at full price, and the 40,000 are saved at a tenth."}
     - {text: "Yes, since clearing always reduces the bill", why: "Clearing breaks the cache for everything after it, which has to be earned back."}

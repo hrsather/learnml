@@ -4,7 +4,7 @@ const heads = [['Head 1', 8], ['Head 2', 92], ['Head 32', 250]] as const;
 ---
 <Figure id="heads" height={286}
   alt="One token's vector of 4,096 numbers goes in full to each of 32 heads. Each head shrinks it to 128 numbers with its own matrices and does its own attention over this token and the earlier ones. The 32 results are joined into 4,096 numbers, mixed by the matrix W O, and become the update that is added to the token's vector."
-  caption="Attention in one block, for one token. Every head reads the whole vector, but through its own matrices, so each can look for something different. Each head also reads the earlier tokens, which aren't drawn. They all run at once.">
+  caption="Attention in one block, for one token. Every head reads the whole vector, but through its own matrices, so each can look for something different. Each head also reads the earlier tokens, which aren't drawn. All 32 heads run at once.">
   <rect class="box key" x="50" y="6" width="240" height="32" rx="5" /><text class="mid" x="170" y="27">one token’s vector: 4,096 numbers</text>
   {heads.map(([name, x]) => (
     <>

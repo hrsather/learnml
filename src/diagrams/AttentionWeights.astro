@@ -13,7 +13,7 @@ const cell = 58, left = 104, top = 48;
 ---
 <Figure id="weights" height={294}
   alt={`Grid of attention weights for the tokens ${tokens.join(', ')}. Server reads only itself, with weight 1.00. Crashed: 0.94 on server, 0.06 on itself. Because: 0.05 on server, 0.89 on crashed, 0.05 on itself. It: 0.73 on server, 0.04 on crashed, 0.04 on because, 0.18 on itself. Cells above the diagonal are masked.`}
-  caption="Each row is one token deciding where to read from, and adds up to 1 before rounding. The bottom row is the worked example, and the queries for the others are made up too. The causal mask blanks out everything to the right of the diagonal, so no token can read from a later one.">
+  caption="Each row shows how one token splits its weight over the tokens it can read. A row adds up to 1 before rounding. The bottom row is the worked example, and the other rows use made-up queries. The causal mask blanks out everything to the right of the diagonal, so no token can read from a later one.">
   <text class="sub mid" x={left + cell * 2} y="14">reads from</text><text class="sub end" x={left - 10} y="36">this token</text>
   {tokens.map((t, j) => <text class="mid" x={left + j * cell + cell / 2} y="36">{t}</text>)}
   {tokens.map((t, i) => (

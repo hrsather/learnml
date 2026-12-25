@@ -1,24 +1,24 @@
 - id: ss-w1
   part: warmup
-  prompt: You send the same prompt to a hosted LLM 1,000 times at temperature 0. The outputs aren't all the same. What's the main cause?
+  prompt: You send the same prompt to a hosted LLM 1,000 times at temperature 0, which means it always picks the most likely token. The outputs still aren't all the same. What's the main cause?
   options:
-    - {text: "The server adds a little randomness anyway", why: "Greedy decoding always takes the top token. The variation comes from the logits themselves."}
-    - {text: "Your requests land in batches of different sizes", correct: true, why: "Batch size changes how sums are split, which shifts the last bits. Near a tie, that's enough to flip a token."}
-    - {text: "GPU threads finish in a random order", why: "This is the popular explanation, but repeating the exact same batch usually gives the same result."}
-    - {text: "The model weights are updated between calls", why: "That could happen over weeks, but it wouldn't explain differences within one run."}
+    - {text: "The server adds some randomness when it picks tokens", why: "At temperature 0, picking a token involves no randomness. What varies is the probabilities it picks from."}
+    - {text: "The server runs your requests in batches of different sizes", correct: true, why: "The batch size changes the order in which numbers are added, which causes tiny rounding differences. When two tokens are almost equally likely, that can change which one wins."}
+    - {text: "The server's GPU threads finish in a random order", why: "This is the popular explanation. But on most servers, running exactly the same batch again gives the same result."}
+    - {text: "The server updates the model's weights between requests", why: "Serving a request doesn't change the weights. A provider may switch to a new version, but that wouldn't explain differences within one run."}
   source: nondeterminism
 - id: ss-w2
   part: warmup
-  prompt: With a JSON schema enforced, is the output the model's most likely answer among those that fit the schema?
+  prompt: A server makes an LLM's output fit a JSON schema by blocking, at each step, any token that would break it. Of all the outputs that fit the schema, will you get the one the model considers most likely?
   options:
-    - {text: "Yes, since invalid answers are just removed", why: "That would need looking ahead. The mask only checks whether the next token is legal now."}
-    - {text: "Yes, but only at temperature 0", why: "Greedy choices are just as shortsighted. Each step can still commit to a poor path."}
-    - {text: "No, since each step is masked without looking ahead", correct: true, why: "A token can be legal now and still lead somewhere the model finds unlikely."}
-    - {text: "No, since the schema changes the model's weights", why: "The weights are untouched. Only the choice of token is restricted."}
+    - {text: "Always, since only invalid outputs are blocked", why: "Blocking works one token at a time. A token that's allowed now can still lead to an output the model considers unlikely."}
+    - {text: "Always, as long as the temperature is 0", why: "Temperature 0 picks the most likely token at each step. That doesn't always lead to the most likely output overall."}
+    - {text: "Not always, since each step is checked without looking ahead", correct: true, why: "A token can be allowed now and still leave only continuations that the model considers unlikely."}
+    - {text: "Not always, since the schema changes the model's weights", why: "The weights stay the same. The schema only limits which tokens can be picked."}
   source: grammar-aligned
 - id: ss-s1
   part: sampling
-  prompt: The model is very unsure. Its top token has a probability of 0.04, with a long flat tail behind it. Which setting lets in the most unlikely tokens?
+  prompt: The model is very unsure. Its top token has a probability of only 0.04, and the rest is spread thinly over thousands of tokens. Which setting keeps the largest number of tokens to pick from?
   options:
     - {text: "Top-k of 40", why: "This stops at 40 tokens, however flat the tail is."}
     - {text: "Top-p of 0.95", correct: true, why: "It must keep adding tokens until they reach 95%, and with a flat tail that takes a great many."}
@@ -27,7 +27,7 @@
   source: min-p
 - id: ss-c1
   part: structure
-  prompt: The schema requires a "diagnosis" from a list of 20 codes. When the notes are too vague, the agent returns a confident wrong code. What's the best first fix?
+  prompt: An agent reads clinical notes and fills in a schema. Its "diagnosis" field must be one of 20 codes. When the notes are too vague to support any of them, the agent still returns a code, and it's often wrong. What's the best first fix?
   options:
     - {text: "Lower the temperature", why: "It would pick the same wrong code more consistently."}
     - {text: "Add an \"insufficient information\" option", correct: true, why: "The mask removes every way to say \"I don't know\", so the model has to choose a code. Give it a legal way out."}
@@ -36,12 +36,12 @@
   source: grammar-aligned
 - id: ss-f1
   part: final
-  prompt: "First token A has probability 0.8, and 5% of its continuations are valid. B has probability 0.2, and all of its continuations are valid. Both are legal first tokens. How often does constrained decoding choose A?"
+  prompt: "A model starts its output with token A (probability 0.8) or token B (probability 0.2). Left alone, it would finish with valid output 5% of the time after A, and every time after B. The schema allows both as the first token. How often does constrained decoding start with A?"
   options:
-    - {text: "About 17% of the time", why: "That's the model's true preference among valid outputs: 0.04 out of 0.24. The mask can't see that far ahead."}
-    - {text: "About 50% of the time", why: "Nothing here evens out the odds."}
-    - {text: "80% of the time", correct: true, why: "Both tokens are legal now, so their probabilities are left alone. The true share among valid outputs is only 17%."}
-    - {text: "Never, since A usually fails", why: "A is legal at this step. The mask doesn't estimate what comes later."}
+    - {text: "About 17% of the time", why: "That's A's share of the model's valid outputs: 0.04 out of 0.24. Constrained decoding can't use it, because it doesn't look ahead."}
+    - {text: "About 50% of the time", why: "Constrained decoding doesn't make allowed tokens equally likely. It keeps the model's own odds between them."}
+    - {text: "About 80% of the time", correct: true, why: "Both tokens are allowed, so their probabilities stay as they are. Yet A's share of the model's valid outputs is only about 17%."}
+    - {text: "Never, since A usually ends in invalid output", why: "A is allowed at this step, and that's all constrained decoding checks. It doesn't estimate what comes later."}
   source: grammar-aligned
 - id: ss-f2
   part: final
@@ -63,18 +63,18 @@
   source: nondeterminism
 - id: ss-n1
   part: determinism
-  prompt: A teammate wants repeatable outputs from a shared LLM server, so they set temperature 0 and a fixed seed. What would you tell them?
+  prompt: A teammate wants repeatable outputs from an LLM server that other people also use. They set temperature 0 and a fixed seed. Will that work?
   options:
-    - {text: "That will work, since nothing random is left", why: "Nothing random is left in the sampling, but the logits themselves shift with the batch."}
-    - {text: "The seed is enough without temperature 0", why: "A seed only repeats the random draws. If the logits shift, the same draw can pick a different token."}
-    - {text: "Outputs can still vary with other people's traffic", correct: true, why: "Their request shares a batch whose size depends on load, and most kernels give slightly different results at different batch sizes."}
-    - {text: "Only a smaller model would be repeatable", why: "The cause is how kernels handle batches, not the size of the model."}
+    - {text: "Yes, since nothing random is left", why: "Nothing random is left in picking tokens, but the logits themselves can shift with the batch size."}
+    - {text: "Yes, and the seed alone would be enough", why: "A seed only repeats the random draws. If the logits shift, the same draw can pick a different token."}
+    - {text: "No, since other people's traffic can still change the output", correct: true, why: "Requests are processed in batches, and the batch size depends on how busy the server is. Most GPU kernels give slightly different results at different batch sizes."}
+    - {text: "No, since only small models give repeatable outputs", why: "The cause is how GPU kernels handle batches, not the size of the model."}
   source: nondeterminism
 - id: ss-r1
   part: format
-  prompt: "A schema has the fields \"score\", then \"explanation\". The scores seem poorly thought out, though the explanations read well. What's the cheapest fix to try?"
+  prompt: "A model grades essays using a schema with two fields, \"score\" and then \"explanation\". The explanations read well, but the scores are often poor. What's the cheapest fix to try?"
   options:
-    - {text: "Ask for a longer explanation", why: "It's still written after the score, so it can only justify it."}
+    - {text: "Ask for a longer explanation", why: "The explanation still comes after the score, so it can only justify a score that's already written."}
     - {text: "Put the explanation before the score", correct: true, why: "Tokens are written in order. The reasoning can only shape the score if it comes first."}
     - {text: "Drop the schema and parse free text", why: "That might help too, but you'd lose reliable output. Try the field order first."}
     - {text: "Raise the temperature", why: "That makes the scores vary more without giving the model any more room to think."}

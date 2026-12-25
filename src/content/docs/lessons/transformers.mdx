@@ -24,9 +24,9 @@ The usual picture is a pipeline, where each layer transforms its input and hands
 
 Because everything is added, the final vector is a plain sum of the embedding and every component's output. Several things follow:
 
-- **Layers can talk past each other.** Layer 2 can write to a subspace that nothing reads until layer 20.
+- **Layers don't have to be neighbors to communicate.** Layer 2 can write to a subspace that nothing reads until layer 20.
 - **Contributions can be separated.** A token's **logit**, its raw score before softmax, is a dot product between that token's output vector *u* and the final stream. The stream is a sum, so the logit is one too: *u · x* = Σ *u* · (each component's output), leaving aside the final normalization. You can read off how much one head moved the score for one token. Many interpretability methods rest on this.
-- **Bandwidth is scarce.** In Llama 3 8B, each of 32 layers has 14,336 feed-forward units writing into the same 4,096 dimensions. There are far more signals than independent directions, so they share overlapping ones. This is called **superposition**, and it's why single dimensions rarely mean anything by themselves.
+- **Bandwidth is scarce.** In Llama 3 8B, each of 32 layers has 14,336 feed-forward units writing into the same 4,096 dimensions. There are far more signals than independent directions, so different signals have to use overlapping directions. This is called **superposition**, and it's why single dimensions rarely mean anything by themselves.
 
 ### A head is two circuits
 
@@ -52,7 +52,7 @@ The clearest known example of heads working together is a circuit that completes
 
 It takes two layers, because the second head's keys depend on what the first one wrote. One-layer models can't form this circuit.
 
-**In-context learning** means getting better at something from what's in the prompt, with no change to the weights. In training, induction heads appear in a sudden shift, visible as a bump in the loss curve. Most of the model's in-context learning arrives in the same window. When the researchers altered the architecture to move the bump, both moved together.
+**In-context learning** means getting better at something from what's in the prompt, with no change to the weights. In training, induction heads appear in a sudden shift, visible as a bump in the loss curve. Most of the model's in-context learning arrives in the same window. When the researchers changed the architecture so that the bump came at a different time, the gain in in-context learning moved with it.
 
 How far to trust this? The authors measured in-context learning in a specific way: how much better the model predicts the 500th token than the 50th. That isn't the same as learning a task from examples. Their evidence is strong for small attention-only models, and they call the case for large ones circumstantial.
 
@@ -72,7 +72,7 @@ This site's reading is that examples do two jobs. They show patterns to copy, wh
 | Feed-forward | One dense network (FFN) | Often a mixture of experts | More parameters for the same compute per token |
 | Attention kernel | Builds the full score matrix | FlashAttention | Same result with far less memory traffic |
 
-FlashAttention is worth pausing on, because it's often mistaken for an approximation. It's exact. A GPU has a small, very fast memory on the chip (SRAM, tens of megabytes) and a large, slower one beside it (HBM, 80 GB on an H100). FlashAttention computes attention in tiles that fit in the fast one, and never writes the full N × N score matrix to the slow one. The cost was dominated by moving data, not by math. The next lesson keeps running into the same thing.
+FlashAttention is worth pausing on, because it's often mistaken for an approximation. It's exact. A GPU has a small, very fast memory on the chip (SRAM, tens of megabytes) and a large, slower one beside it (HBM, 80 GB on an H100). FlashAttention computes attention in tiles that fit in the fast one, and never writes the full N × N score matrix to the slow one. The cost was dominated by moving data, not by math. The next lesson shows the same limit when serving a model: reading memory often takes longer than the math.
 
 ### Where the parameters are
 
@@ -85,7 +85,7 @@ FFN:       3 × 4096 × 14336    = 176.2M
                          total = 218.1M   → FFN is 81%
 ```
 
-Thirty-two blocks give 7.0B, and the embedding and output matrices bring it to about 8B. So attention gets the diagrams, but the feed-forward network holds most of the weights.
+Thirty-two blocks give 7.0B, and the embedding and output matrices bring it to about 8B. So although most explanations focus on attention, the feed-forward networks hold most of the weights.
 
 That's also why **mixture of experts** targets it. Mixtral replaces each feed-forward network with eight **experts**, each a full feed-forward network of its own. In every layer, a **router**, which is a small linear layer that scores the experts, picks two for each token. The model has 47B parameters but uses 13B for any one token. The catch when serving it is that all 47B still have to sit in memory.
 
@@ -110,7 +110,7 @@ This is also the handle for extending context. Llama 3 raised the base frequency
 
 Softmax weights must add up to 1, so a head can't attend to *nothing*. When a head has nothing useful to do, the weight still has to go somewhere. Trained models learn to dump it on the first few tokens, whatever those tokens say. These are **attention sinks**.
 
-This explains an odd failure. While generating, a server stores the keys and values of earlier tokens so it doesn't have to recompute them. That store is the **KV cache**, and the next lesson is about its cost. To run a chat forever, you might keep only the most recent tokens in it. Quality doesn't fade gently. It collapses as soon as the first tokens are evicted, because every idle head loses its dumping ground and the weights shift everywhere.
+This explains an odd failure. While generating, a server stores the keys and values of earlier tokens so it doesn't have to recompute them. That store is the **KV cache**, and the next lesson is about its cost. To run a chat forever, you might keep only the most recent tokens in it. Quality doesn't fade gently. It collapses as soon as the first tokens are evicted, because heads with nothing useful to read now have to put their weight on other tokens, which distorts what they output.
 
 What those tokens *say* doesn't matter. When the researchers swapped the first four for line breaks and kept them in the cache, quality came back.
 

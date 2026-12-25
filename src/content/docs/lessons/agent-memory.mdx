@@ -31,7 +31,7 @@ So "memory" is a system around the model that saves things and puts the right on
 
 ## Short-term memory
 
-Short-term memory is the state of one conversation, or **thread**: its messages, plus things like uploaded files and retrieved documents. Two separate problems hide inside it.
+Short-term memory is the state of one conversation, or **thread**: its messages, plus things like uploaded files and retrieved documents. It involves two separate problems.
 
 **Surviving a restart.** The state has to be saved somewhere. In LangGraph, a library that runs an agent as a graph of steps over shared state, a **checkpointer** saves a thread's state as it runs, keyed by `thread_id`. That is also what makes pausing for human approval, recovering from faults and rewinding a run possible. The in-memory version loses everything when the process stops, so production needs one backed by a database.
 
@@ -46,7 +46,7 @@ Be careful with steps that act on the world. If a run crashes partway through a 
 | Compact | Replaces history with a summary | Can lose a detail that matters later |
 | Take notes | Writes key points outside the window to reload later | The agent has to know what's worth noting |
 
-The first three edit the history, so each one also breaks prefix caching from that point on. Notes don't, unless you then clear what they cover. "The cost of context" works out when that's worth it.
+The first three edit the history, so each one also breaks **prefix caching** from that point on. That's when a server reuses its earlier work on the unchanged start of a prompt, at a lower price. Taking notes doesn't break it, unless you then clear the messages the notes cover. "The cost of context" works out when that's worth it.
 
 A bigger window doesn't solve this. "Lost in the Middle" tested models from 2023 and found that they used information best at the start or end of the context, and worst in the middle.
 
@@ -143,7 +143,7 @@ The usual starting point is **similarity search**: turn the query and each memor
 
 Each signal is scaled to between 0 and 1, then combined as a weighted sum.
 
-Notice what this recency measures: *attention*, not truth. A stale fact that keeps being used keeps refreshing its own score. To prefer newer facts, rank by when each was recorded, or retire the old one when the new one arrives.
+This kind of recency measures how recently a memory was *used*, not whether it's still *true*. An outdated fact that keeps being retrieved keeps a high score. To prefer newer facts, rank by when each was recorded, or retire the old one when the new one arrives.
 
 <details>
 <summary>Go deeper: how scaling can change the winner</summary>
@@ -166,7 +166,7 @@ A's tiny lead on relevance, 0.80 to 0.75, became a full point. Min-max scaling s
 <details>
 <summary>Go deeper: reflection</summary>
 
-Raw observations pile up without adding up to anything. Generative Agents also runs **reflection**: once the importance scores of recent events pass a threshold (150 in the paper), the agent draws higher-level conclusions from them and stores those as new memories. In the paper this happened two or three times a day.
+A list of raw observations doesn't contain any conclusions. So Generative Agents also runs **reflection**: once the importance scores of recent events pass a threshold (150 in the paper), the agent draws higher-level conclusions from them and stores those as new memories. In the paper this happened two or three times a day.
 
 This is how an agent goes from "asked about refunds on Monday, Tuesday and Friday" to "is unhappy with the product". It's also a good answer to objective 5.5, adapting to prior experience.
 
@@ -189,7 +189,7 @@ Suppose the agent ships an order in April, between the move and the news of it:
 
 <TwoTimelines />
 
-When a new fact contradicts an old one, the old one isn't deleted. Its validity is closed off at the moment the new one begins. The agent can then answer "where do they live?" and "where did they live in 2023?", and you can also explain why it shipped to Oslo in April.
+When a new fact contradicts an old one, the old one isn't deleted. Instead, its end date is set to the date the new one starts. The agent can then answer "where do they live?" and "where did they live in 2023?", and you can also explain why it shipped to Oslo in April.
 
 Zep has an LLM compare each new fact with similar stored ones to spot contradictions. So every write costs a retrieval and a model call, which is another reason to write in the background.
 
@@ -214,7 +214,7 @@ When someone asks you to delete their data, removing the original message isn't 
 
 ### Knowing whether it works
 
-"It remembered my name" isn't an eval. LongMemEval splits long-term memory into five abilities, which make a good checklist for your own tests:
+"It remembered my name" isn't enough evidence. You need an **eval**, a repeatable test of output quality. LongMemEval, a public benchmark, splits long-term memory into five abilities, which make a good checklist for your own tests:
 
 1. **Extraction:** recall a specific detail.
 2. **Multi-session reasoning:** combine facts from several conversations.
@@ -222,7 +222,7 @@ When someone asks you to delete their data, removing the original message isn't 
 4. **Knowledge updates:** use the new value, not the old one.
 5. **Abstention:** say so when the answer was never given.
 
-On this benchmark, long-context models that were handed the full history did 30% to 60% worse than when they were given only the relevant sessions. So skipping memory design and pasting everything in isn't a free pass.
+On this benchmark, long-context models that were handed the full history did 30% to 60% worse than when they were given only the relevant sessions. So pasting in the full history isn't a substitute for designing the memory.
 
 The authors also changed one design choice at a time. Their results suggest some practical defaults: store individual exchanges rather than whole sessions, index them by extracted facts as well as raw text, and use dates in the query to narrow the search.
 

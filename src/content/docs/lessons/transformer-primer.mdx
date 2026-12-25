@@ -60,7 +60,7 @@ Each token's vector is multiplied by three learned matrices, W<sub>Q</sub>, W<su
 - **Key (k):** how this token can be found
 - **Value (v):** what this token hands over when it's found
 
-Separate matrices matter. What makes a word *findable* isn't the same as what's *useful* about it.
+Keys and values have separate matrices because what makes a word *findable* isn't always what's *useful* about it. "Server" might match a query because it's a singular noun, but the useful thing to pass on is that it's what crashed.
 
 ### A worked example
 
@@ -110,12 +110,12 @@ So the model runs many heads side by side. Each has its own matrices, so each ca
 <HeadSplit />
 
 - **A head reads the whole vector**, not a slice of it. Its W<sub>Q</sub>, W<sub>K</sub> and W<sub>V</sub> each turn 4,096 numbers into 128. Every one of those 128 is a weighted mix of all 4,096, like a learned question about the token.
-- **Shrinking keeps it cheap.** 32 heads of 128 numbers cost about as much as one head of 4,096. The price is that each head can carry only a little.
+- **Shrinking keeps it cheap.** 32 heads of 128 numbers cost about as much as one head of 4,096. The price is that each head can pass on only 128 numbers per token.
 - **Heads learn their own specialties.** Nobody assigns them, and many don't have a role we can name.
 - **Heads can't see each other's results.** They all start from the same vectors and run at the same time.
 - **One last matrix combines them.** The 32 results are joined end to end, back to 4,096 numbers, and W<sub>O</sub> mixes them into a single update.
 
-Llama 3 8B has 32 of these query heads per block. It bends the rule above to save memory: each group of four heads shares one W<sub>K</sub> and one W<sub>V</sub>, and only W<sub>Q</sub> is separate for every head. "The cost of context" gets into why.
+Llama 3 8B has 32 heads per block, but they don't each have three matrices of their own. Every head has its own W<sub>Q</sub>, while each group of four shares one W<sub>K</sub> and one W<sub>V</sub>, which saves memory. That's why the tables below count "query heads". "The cost of context" gets into why.
 
 <Quiz lesson="transformer-primer" part="attention" />
 
@@ -123,7 +123,7 @@ Llama 3 8B has 32 of these query heads per block. It bends the rule above to sav
 
 A **block** is one full round of updates: all the heads together, then a second step. **Layer** usually means the same thing, so "32 layers" means 32 blocks.
 
-Attention moves information around, but does little with it. That second step is a **feed-forward network** (FFN): a small neural network with one hidden layer, usually several times wider than *d*. It's applied to each position separately, with the same weights everywhere. So attention moves information *between* positions, and the FFN processes it *within* one.
+Attention moves information around, but does little processing of it. That's the job of the second step, a **feed-forward network** (FFN): a small neural network with one hidden layer, usually several times wider than *d*. It's applied to each position separately, with the same weights everywhere. So attention moves information *between* positions, and the FFN processes it *within* one.
 
 Both halves are wired the same way:
 
@@ -163,7 +163,7 @@ Here's one way that information could reach "it", with each lookup building on t
 
 <BlockHops />
 
-It isn't the only route. From block 2 on, "it" could also read "server" directly.
+It isn't the only route. After block 1, the vector for "server" already includes "database", so "it" could also read "server" directly in block 2.
 
 Three things follow from this picture:
 

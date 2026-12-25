@@ -1,20 +1,20 @@
 - id: mem-w1
   part: warmup
-  prompt: A support agent resumes a conversation correctly after its process restarts. In a brand new conversation, it has no idea who the customer is. What is missing?
+  prompt: After a restart, a support agent can pick up an existing conversation where it left off. But when the same customer starts a new conversation, it has no idea who they are. What is missing?
   options:
-    - {text: "A larger context window", why: "Nothing was carried into the new conversation, so there is nothing for a larger window to hold."}
-    - {text: "Memory shared across threads", correct: true, why: "Resuming a thread is short-term memory, and it works here. Remembering a customer across conversations needs a store that isn't tied to one thread."}
-    - {text: "A persistent checkpointer", why: "It already has one. That's why the original conversation survived the restart."}
-    - {text: "Summaries of older messages", why: "Summaries help one conversation fit in the window. They don't move anything into a different conversation."}
+    - {text: "A larger context window", why: "Nothing from the old conversation was brought into the new one, so a larger window would have nothing extra to hold."}
+    - {text: "Memory shared between conversations", correct: true, why: "The agent saves each conversation, but only for use in that conversation. To recognize a customer later, it needs a store that every conversation can read."}
+    - {text: "A database that saves each conversation", why: "It already saves them somewhere that lasts. That's how the old conversation survived the restart."}
+    - {text: "Summaries of older messages", why: "Summaries help one long conversation fit in the context window. They don't carry anything into another conversation."}
   source: lg-persistence
 - id: mem-w2
   part: warmup
-  prompt: An agent stores a record of how it handled each past ticket, then pulls up similar ones as worked examples. Which kind of memory is this?
+  prompt: Agent builders borrow names for kinds of memory from psychology. An agent records how it handled each past ticket, then looks up similar tickets to use as worked examples. Which kind of memory is this?
   options:
-    - {text: "Semantic", why: "Semantic memory holds facts. The similarity search may be semantic, but that describes the lookup, not the memory."}
-    - {text: "Procedural", why: "Procedural memory is the rules the agent follows, such as its prompt and code."}
-    - {text: "Episodic", correct: true, why: "These are records of past experiences. Replaying them as few-shot examples is a common use."}
-    - {text: "Working", why: "Working memory is what's active right now. These records outlive the task that made them."}
+    - {text: "Semantic memory, which holds facts", why: "A fact would be \"this customer is on the Pro plan\". These records describe what happened on each ticket."}
+    - {text: "Procedural memory, which holds rules and skills", why: "A rule would be \"always confirm before a refund\". These are records of single cases, not rules."}
+    - {text: "Episodic memory, which holds past experiences", correct: true, why: "Each record is one past experience. Reusing them as worked examples in the prompt is a common use of episodic memory."}
+    - {text: "Working memory, which holds what's in use right now", why: "These records are kept after the ticket is closed. Working memory only covers the current step."}
   source: lc-memory
 - id: mem-s1
   part: short-term
@@ -36,12 +36,12 @@
   source: lc-memory
 - id: mem-wr1
   part: writing
-  prompt: A voice agent has a tight latency budget. Its memories only matter in the customer's next call. Where should it write them?
+  prompt: A voice agent has to reply fast. What it learns in a call only matters in the customer's next call. How should it save those memories?
   options:
-    - {text: "In the hot path, before each reply", why: "This makes memories available right away, which isn't needed here, and the caller pays for it in latency."}
-    - {text: "In a background job after the call", correct: true, why: "It adds no latency to the call, and nothing needs the memories until next time."}
-    - {text: "In the system prompt during the call", why: "The prompt is where memories get used. They still need to be written somewhere that lasts."}
-    - {text: "In the thread's checkpoints only", why: "Checkpoints belong to one thread. The next call would be a new one."}
+    - {text: "By writing them before each reply", why: "This makes memories available right away, which isn't needed here, and the caller waits longer for every reply."}
+    - {text: "By running a background job after the call", correct: true, why: "It adds no delay to the call, and nothing needs the memories until the next one."}
+    - {text: "By adding them to the system prompt during the call", why: "The prompt lasts only as long as the call. The memories have to be written somewhere that lasts."}
+    - {text: "By keeping them in the call's own saved state", why: "That state belongs to one conversation. The next call is a new conversation and wouldn't load it."}
   source: lc-memory
 - id: mem-r1
   part: retrieval
@@ -54,12 +54,12 @@
   source: generative-agents
 - id: mem-f1
   part: final
-  prompt: A MemGPT-style agent has just flushed its queue. The user asks for the exact wording of an early message that was evicted. Can it answer?
+  prompt: An agent built like MemGPT has moved its oldest messages out of the context window to make room. The user asks for the exact wording of one of them. Can the agent answer?
   options:
-    - {text: "No, only the summary is left", why: "The summary stays in context, but the originals are kept too."}
-    - {text: "Yes, by fetching it from recall storage", correct: true, why: "Eviction only removes them from the context window. The model can read them back with a function call."}
-    - {text: "Yes, it's now in working context", why: "Working context is a small fixed block for key facts, and the model writes to it deliberately."}
-    - {text: "No, unless it was fine-tuned on the chat", why: "MemGPT manages what's in the prompt. It doesn't change the weights."}
+    - {text: "No, since only a summary of them is left", why: "The summary is what stays in the context window. The original messages are kept in storage as well."}
+    - {text: "Yes, by fetching the message from recall storage", correct: true, why: "Recall storage keeps every message. The model can call a function to bring one back into the context window."}
+    - {text: "Yes, since they were moved to working context", why: "Working context is a small, fixed-size block for key facts. Old messages aren't moved there."}
+    - {text: "No, unless it was fine-tuned on the conversation", why: "MemGPT changes what's in the prompt, not the model's weights. No fine-tuning is needed."}
   source: memgpt
 - id: mem-f2
   part: final
@@ -84,7 +84,7 @@
   prompt: You put 20 retrieved memories in the prompt, and the model misses a key fact in the tenth. What does "Lost in the Middle" suggest?
   options:
     - {text: "Retrieve more, for redundancy", why: "A longer context gives the model more to read past, and the fact could still sit in the middle."}
-    - {text: "Send fewer, with the best at the edges", correct: true, why: "The models tested did best when the relevant text was at the start or end, and worst when it was in the middle."}
+    - {text: "Send fewer, with the best at the start and end", correct: true, why: "The models tested did best when the relevant text was at the start or end, and worst when it was in the middle."}
     - {text: "Sort them from oldest to newest", why: "That may help with timelines, but the key fact could still land in the middle."}
     - {text: "Repeat the question after each one", why: "The paper's finding is about where the relevant text sits. This makes the prompt longer without moving it."}
   source: lost-middle
@@ -94,17 +94,17 @@
   options:
     - {text: "Episodic", why: "The feedback may be stored as episodes, but what's being changed is the agent's instructions."}
     - {text: "Semantic", why: "Semantic memory holds facts about the world or the user, not rules for how to act."}
-    - {text: "Procedural", correct: true, why: "The prompt is part of how the agent behaves. Rewriting it from feedback is often called reflection or meta-prompting."}
+    - {text: "Procedural", correct: true, why: "The prompt is part of how the agent behaves. Using a model to rewrite its own prompt from feedback is often called meta-prompting."}
     - {text: "Short-term", why: "The new prompt applies to every future conversation, so it isn't tied to one thread."}
   source: lc-memory
 - id: mem-p1
   part: production
-  prompt: A customer moved in March, but told your agent in June. In April, the agent shipped to the old address. An auditor asks if the agent ignored what it knew. What should each address record hold, so that this is a simple lookup?
+  prompt: A customer moved in March but only told your agent in June. In April, the agent shipped an order to the old address. An auditor asks whether the agent knew about the move when it shipped. What must each address record store to answer that?
   options:
-    - {text: "The latest address and when it was last updated", why: "That shows the current state. It can't show what the agent believed in April."}
-    - {text: "When it was true, and when you learned it", correct: true, why: "The move was valid from March but only known from June. With both dates, you can show that the agent acted on the best information it had."}
-    - {text: "Every version of the address, in order", why: "The order alone doesn't separate when the move happened from when you were told."}
-    - {text: "The full transcript of every conversation", why: "The answer is in there somewhere, but you'd have to reconstruct both timelines by hand."}
+    - {text: "The current address, and when it was last updated", why: "That only shows the state now. The old address, and when it applied, are gone."}
+    - {text: "When the address was valid, and when the agent learned it", correct: true, why: "The new address was valid from March, but the agent learned it in June. The two dates together show that it couldn't have known in April."}
+    - {text: "Every address the customer has had, in order", why: "The order doesn't say when the customer moved, or when the agent was told."}
+    - {text: "When the customer moved to and from each address", why: "That shows the April order went to the wrong place. It doesn't show that the agent hadn't been told yet."}
   source: zep
 - id: mem-p2
   part: production
